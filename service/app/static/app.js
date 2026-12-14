@@ -10,6 +10,8 @@ document.addEventListener('submit', event => {
     cover.innerHTML = '<div><i></i><p></p></div>';
     cover.querySelector('p').textContent = form.dataset.wait;
     document.body.append(cover);
+    // Запросы к ИИ идут по одному. Если ответа нет 15 секунд, говорим учителю, что надо подождать
+    setTimeout(() => cover.querySelector('p').textContent = 'ИИ занят дольше обычного. Подождите, не закрывайте страницу', 15000);
   }
   sessionStorage.setItem('scroll', JSON.stringify([location.pathname, scrollY]));
 });
