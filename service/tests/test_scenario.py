@@ -488,6 +488,12 @@ class Scenario(unittest.TestCase):
         self.assertTrue(str(t.page.url).endswith("?tab=control"), t.page.url)
         self.assertIn("Начать опрос", t.page.text)
 
+    def test_start_says_what_it_is(self):
+        """Стартовый экран одной строкой говорит, что это за сервис и что классы внутри учебные."""
+        page = self.t.get("/").text
+        self.assertIn("для устного опроса", page)
+        self.assertIn("учебных класса", page)
+
     def test_every_page_and_file_opens(self):
         t, c = self.t, self.t.class_id
         student = in_db(select(SchoolClass).where(SchoolClass.id == c))

@@ -198,6 +198,7 @@ input[type=checkbox],input[type=radio] { width:22px; height:22px; margin:0; acce
 /* Стартовый экран и переход к классам */
 .hello { min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:34px; padding:24px; overflow:hidden; }
 .hello h1 { font-size:40px; letter-spacing:-.02em; text-align:center; transition:opacity .3s; }
+.hello .about-line { max-width:320px; margin-top:-22px; text-align:center; color:var(--muted); transition:opacity .3s; }
 .hello .btn { max-width:300px; font-size:20px; padding:20px; border-radius:22px; box-shadow:0 14px 34px rgba(45,91,216,.35); }
 .deck { position:relative; width:190px; height:230px; }
 .deck div { position:absolute; inset:0; background:var(--paper); border-radius:24px; box-shadow:0 16px 40px rgba(24,32,47,.14); padding:24px; font-size:18px; color:var(--muted); transition:transform .6s cubic-bezier(.5,0,.8,.4), opacity .6s; animation:deal .7s cubic-bezier(.2,.9,.3,1.2) backwards; }
@@ -212,7 +213,7 @@ input[type=checkbox],input[type=radio] { width:22px; height:22px; margin:0; acce
 .leave .deck div:nth-child(1) { transform:translate(-110vw,-12vh) rotate(-50deg); transition-delay:.14s; }
 .leave .deck div:nth-child(2) { transform:translate(110vw,-12vh) rotate(50deg); transition-delay:.07s; }
 .leave .deck div:nth-child(3) { transform:translate(0,-110vh) rotate(14deg); }
-.leave h1 { opacity:0; }
+.leave h1,.leave .about-line { opacity:0; }
 .wave { position:fixed; width:20px; height:20px; margin:-10px; border-radius:50%; background:var(--start); z-index:20; }
 .arrive body::after { content:""; position:fixed; inset:0; background:var(--start); z-index:20; pointer-events:none; animation:wipe .6s cubic-bezier(.6,0,.3,1) forwards; }
 .arrive main > * { animation:rise .5s .25s cubic-bezier(.2,.9,.3,1.2) backwards; }
