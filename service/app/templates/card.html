@@ -14,7 +14,7 @@
   <div id="stamp" class="stamp" aria-hidden="true"></div>
   <input type="hidden" name="student_id" value="{{ student.id }}"><input type="hidden" name="task_id" value="0"><input type="hidden" name="action" value="next">
   <h2>{{ student.last }}<small>{{ student.first }} {{ student.middle }}</small></h2>
-  <p class="muted">{{ 'Спрашивали ' ~ days_ago(asked.date) if asked and asked.date else 'Уже отвечал сегодня' if asked else 'Ещё не спрашивали' }}</p>
+  <p class="muted">{{ 'Спрашивали ' ~ days_ago(asked.date) if asked and asked.date else 'Сегодня уже спрашивали' if asked else 'Ещё не спрашивали' }}</p>
   <div class="levels">
     {% for key, name in ((1, 'Лёгкий'), (2, 'Средний'), (3, 'Сложный'), ('board', 'У доски')) if key != 'board' or s.kind != 'stations' %}
     <button type="button" data-level="{{ key }}">{{ name }}<small>{{ stats[key].right ~ ' из ' ~ stats[key].all if stats[key].all else 'не было' }}</small></button>

@@ -108,12 +108,12 @@ def export_summary(ending: str, survey=Depends(own_survey)):
 def export_stations(ending: str, survey=Depends(own_survey)):
     """«Распечатать всё к уроку»: четыре листа. Два на столы (без ответов), группы на доску и ответы для учителя.
     Ученики пишут в тетради, поэтому листы остаются на столе для следующей группы."""
-    paper = sorted((t for t in survey.tasks if t.place == "paper"), key=lambda t: t.level)    # последнее - самое трудное
+    paper = sorted((t for t in survey.tasks if t.place == "paper"), key=lambda t: t.level)    # последнее - самое сложное
     group = [t for t in survey.tasks if t.place == "group"]
     groups = (survey.state or {}).get("groups") or []
     seats = max((len(g) for g in groups), default=max(1, -(-len(survey.school_class.students) // 3)))   # мест за столом
     lines = [("small", f"Копий: {seats}"), ("h1", "Станция «Самостоятельно»"), ("p", survey.title),
-             ("small", "Решайте в тетради по порядку. Последнее задание самое трудное.")]
+             ("small", "Решайте в тетради по порядку. Последнее задание самое сложное.")]
     lines += [("p", f"{i}. {t.text}") for i, t in enumerate(paper, 1)]
     lines += [("break", ""), ("small", f"Копий: {-(-seats // 3)}"), ("h1", "Станция «В группе»"), ("p", survey.title),
               ("small", "Решайте втроём. Объясните друг другу каждый шаг.")]

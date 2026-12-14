@@ -1,5 +1,6 @@
 """Проход по сервису, как его проходит учитель: от регистрации до выгрузки в файл."""
 import io
+from pathlib import Path
 import re
 import unittest
 from unittest import mock
@@ -493,6 +494,12 @@ class Scenario(unittest.TestCase):
         page = self.t.get("/").text
         self.assertIn("для устного опроса", page)
         self.assertIn("учебных класса", page)
+
+    def test_one_word_for_one_thing(self):
+        """Уровень задания везде «сложный», а про ученика везде «спрашивали»."""
+        pages = "".join(f.read_text(encoding="utf-8") for f in Path("app").rglob("*") if f.suffix in (".html", ".py", ".js"))
+        self.assertNotIn("самое трудное.", pages)
+        self.assertNotIn("Уже отвечал", pages)
 
     def test_every_page_and_file_opens(self):
         t, c = self.t, self.t.class_id
