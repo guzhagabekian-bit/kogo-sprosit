@@ -3,7 +3,9 @@
 // Форма с data-confirm сначала спрашивает, форма с data-wait показывает «ИИ думает»
 document.addEventListener('submit', event => {
   const form = event.target;
+  if (form.dataset.sent) return event.preventDefault();       // второе нажатие, пока первое ещё уходит на сервер
   if (form.dataset.confirm && !confirm(form.dataset.confirm)) return event.preventDefault();
+  form.dataset.sent = 1;
   if (form.dataset.wait) {
     const cover = document.createElement('div');
     cover.className = 'cover';
@@ -15,7 +17,10 @@ document.addEventListener('submit', event => {
   }
   sessionStorage.setItem('scroll', JSON.stringify([location.pathname, scrollY]));
 });
-addEventListener('pageshow', () => document.querySelectorAll('.cover').forEach(x => x.remove()));   // вернулись кнопкой «назад»
+addEventListener('pageshow', () => {                           // вернулись кнопкой «назад»: кнопки снова работают
+  document.querySelectorAll('.cover').forEach(x => x.remove());
+  document.querySelectorAll('form[data-sent]').forEach(form => delete form.dataset.sent);
+});
 
 // После нажатия кнопки страница открывается заново: возвращаем её на то же место
 const saved = JSON.parse(sessionStorage.getItem('scroll') || 'null');
