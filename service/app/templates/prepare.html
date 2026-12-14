@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% import "parts.html" as p with context %}
-{% block back %}{{ p.back('/classes/' ~ c.id) }}{% endblock %}
+{% block back %}{{ p.back('/classes/' ~ c.id ~ ('/stations/help' if kind == 'stations' else '')) }}{% endblock %}
 {% block title %}{{ {'lesson':'Опрос по уроку','stations':'Ротация станций'}[kind] }}{% endblock %}
 {% block main %}
 <form method="post" enctype="multipart/form-data" class="stack" data-wait="ИИ придумывает задания">

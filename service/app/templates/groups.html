@@ -2,12 +2,14 @@
 {% block back %}{{ p.back('/surveys/' ~ s.id ~ '/tasks') }}{% endblock %}{% block title %}Группы{% endblock %}
 {% block main %}
 <form method="post" class="seg">{% for key, name in (('mixed', 'Смешанные'), ('similar', 'Близкие по силам')) %}<button name="mode" value="{{ key }}" class="{{ 'on' if mode == key }}">{{ name }}</button>{% endfor %}</form>
+<p class="hint">Смешанные: в каждой группе есть сильные и слабые ученики. Близкие по силам: в группе ученики одного уровня.</p>
+<p class="hint">Нажмите на имя, чтобы перевести ученика в другую группу.</p>
 {% for g in groups %}
-<section class="box"><h2>Группа {{ loop.index }}</h2><div class="names">
+<section class="box"><h2><span class="gdot g{{ loop.index }}"></span>Группа {{ loop.index }}</h2><div class="names">
 {% set own = loop.index0 %}
-{% for x in g %}<details class="name"><summary>{{ x.short }}</summary><form method="post"><input type="hidden" name="student" value="{{ x.id }}">{% for i in range(3) if i != own %}<button name="to" value="{{ i }}">в группу {{ i + 1 }}</button>{% endfor %}</form></details>{% endfor %}
+{% for x in g %}<details class="name"><summary>{{ x.short }}</summary><form method="post"><input type="hidden" name="student" value="{{ x.id }}">{% for i in range(3) if i != own %}<button name="to" value="{{ i }}">В группу {{ i + 1 }}</button>{% endfor %}</form></details>{% endfor %}
 </div></section>
 {% endfor %}
-<p class="center"><a class="quiet" href="/surveys/{{ s.id }}/stations.pdf">Распечатать задания станций</a></p>
+<a class="btn plain" href="/surveys/{{ s.id }}/stations.pdf">Распечатать всё к уроку</a>
 <div class="dock"><form method="post" action="/surveys/{{ s.id }}/ready"><button class="btn prepare">Готово</button></form></div>
 {% endblock %}

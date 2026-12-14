@@ -106,12 +106,33 @@ def export_summary(ending: str, survey=Depends(own_survey)):
 
 @router.get("/surveys/{survey_id}/stations.{ending}")
 def export_stations(ending: str, survey=Depends(own_survey)):
-    """Лист на столы: задания станций «Самостоятельно» и «В группе». Ответов на нём нет."""
-    lines = [("h1", survey.title)]
-    for title, place in (("Самостоятельно", "paper"), ("В группе", "group")):
-        lines.append(("h2", f"Станция «{title}»"))
-        lines += [("p", f"{i}. {t.text}") for i, t in enumerate((t for t in survey.tasks if t.place == place), 1)]
-    return send_file("Задания станций", ending, lines)
+    """«Распечатать всё к уроку»: четыре листа. Два на столы (без ответов), группы на доску и ответы для учителя.
+    Ученики пишут в тетради, поэтому листы остаются на столе для следующей группы."""
+    paper = sorted((t for t in survey.tasks if t.place == "paper"), key=lambda t: t.level)    # последнее - самое трудное
+    group = [t for t in survey.tasks if t.place == "group"]
+    groups = (survey.state or {}).get("groups") or []
+    seats = max((len(g) for g in groups), default=max(1, -(-len(survey.school_class.students) // 3)))   # мест за столом
+    lines = [("small", f"Копий: {seats}"), ("h1", "Станция «Самостоятельно»"), ("p", survey.title),
+             ("small", "Решайте в тетради по порядку. Последнее задание самое трудное.")]
+    lines += [("p", f"{i}. {t.text}") for i, t in enumerate(paper, 1)]
+    lines += [("break", ""), ("small", f"Копий: {-(-seats // 3)}"), ("h1", "Станция «В группе»"), ("p", survey.title),
+              ("small", "Решайте втроём. Объясните друг другу каждый шаг.")]
+    lines += [("p", t.text) for t in group]
+    if groups:
+        students = {st.id: st for st in survey.school_class.students}
+        lines += [("break", ""), ("small", "Копий: 1, на доску"), ("h1", "Группы"), ("p", survey.title)]
+        for i, g in enumerate(groups, 1):
+            lines += [("h2", f"Группа {i}"), ("p", ", ".join(sorted(students[x].short for x in g if x in students)))]
+        lines.append(("h2", "Кто где сидит"))
+        for r in range(rules.ROUNDS):
+            places = ", ".join(f"«{name}»: Группа {rules.group_at(i, r) + 1}" for i, name in enumerate(rules.STATIONS))
+            lines.append(("p", f"Круг {r + 1}. {places}"))
+    lines += [("break", ""), ("small", "Копий: 1, для учителя"), ("h1", "Ответы к листам"), ("p", survey.title),
+              ("h2", "Станция «Самостоятельно»")]
+    lines += [("p", f"{i}. {t.text} Ответ: {t.answer or 'нет'}") for i, t in enumerate(paper, 1)]
+    lines.append(("h2", "Станция «В группе»"))
+    lines += [("p", f"{t.text} Ответ: {t.answer or 'нет'}") for t in group]
+    return send_file("Всё к уроку", ending, lines)
 
 
 @router.get("/classes/{class_id}/report.{ending}")

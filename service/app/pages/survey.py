@@ -119,7 +119,8 @@ def card_page(request: Request, task: int = 0, mark: str = "", survey=Depends(ow
                   after=db.get(Student, queue[1]) if len(queue) > 1 else None)   # следующий: его карточка лежит под этой
     if stations:
         from .stations import seconds_left
-        values.update(seconds=seconds_left(survey), round=survey.state["round"])
+        values.update(seconds=seconds_left(survey), round=survey.state["round"],
+                      group_no=rules.group_at(0, survey.state["round"]) + 1, left=len(queue))   # «Группа 1: осталось спросить 4»
     if student is None:
         if not stations and not survey.at_board:              # спросили всех
             answer = finish(survey)

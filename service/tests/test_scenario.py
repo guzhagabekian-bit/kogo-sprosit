@@ -361,10 +361,84 @@ class Scenario(unittest.TestCase):
         t.post(f"/classes/{t.class_id}/prepare/lesson", title="Деление дробей")
         self.assertIn("Деление дробей", t.get(f"/classes/{t.class_id}").text)
 
-    def test_stations_first_station_open(self):
+    def test_stations_all_stations_open(self):
         t = self.t
         t.post(f"/classes/{t.class_id}/prepare/stations", title="Дроби")
-        self.assertEqual(t.page.text.count('<details class="fold" open'), 1)
+        self.assertEqual(t.page.text.count("Станция «"), 3)              # все три раздела видны сразу, как перед контрольной
+        self.assertNotIn('class="fold"', t.page.text)
+        self.assertNotIn("с места", t.page.text)                          # место задания видно по разделу
+
+    def test_stations_instruction_is_first_step(self):
+        t = self.t
+        page = t.get(f"/classes/{t.class_id}").text
+        self.assertIn(f"/classes/{t.class_id}/stations/help", page)
+        self.assertNotIn("Как проходит урок", page)                       # отдельной кнопки больше нет
+        t.post(f"/classes/{t.class_id}/stations/help", minutes=12)
+        self.assertTrue(str(t.page.url).endswith(f"/classes/{t.class_id}/prepare/stations"))
+        self.assertIn('value="12"', t.get(f"/classes/{t.class_id}/stations/help").text)
+
+    def test_stations_need_seat_task_before_groups(self):
+        t = self.t
+        t.post(f"/classes/{t.class_id}/prepare/stations", title="Дроби")
+        number = t.survey_id()
+        t.post(f"/surveys/{number}/to-groups")                            # ничего не взяли
+        self.assertIn("Возьмите хотя бы одно задание для станции «С учителем».", t.page.text)
+        t.post(f"/surveys/{number}/take-all", step=0)
+        t.post(f"/surveys/{number}/to-groups")
+        self.assertIn("/groups", str(t.page.url))
+
+    def test_stations_ai_for_one_station(self):
+        t = self.t
+        t.post(f"/classes/{t.class_id}/prepare/stations", title="Дроби")
+        number = t.survey_id()
+        survey = in_db(select(Survey).where(Survey.id == number))[0]
+        seat = len([x for x in in_db(select(Task).where(Task.topic == "Дроби", Task.place == "seat"))])
+        self.assertGreaterEqual(seat, 9)                                   # для группы из 9 учеников
+        t.post(f"/surveys/{number}/generate", place="paper")
+        places = [x.place for x in in_db(select(Task).where(Task.topic == "Дроби"))]
+        self.assertEqual(places.count("seat"), seat)                       # просили только задания станции «Самостоятельно»
+        self.assertEqual(places.count("paper"), 10)
+
+    def test_stations_absent_and_not_asked(self):
+        t = self.t
+        number = t.prepared(kind="stations")
+        t.post(f"/surveys/{number}/stations/start")
+        survey = in_db(select(Survey).where(Survey.id == number))[0]
+        first_group = survey.state["groups"][0]
+        absent, moved = first_group[0], first_group[1]
+        t.post(f"/surveys/{number}/round/move", student=absent, to="absent")
+        t.post(f"/surveys/{number}/round/move", student=moved, to="2")
+        self.assertIn("Нет на уроке", t.page.text)
+        survey = in_db(select(Survey).where(Survey.id == number))[0]
+        self.assertNotIn(absent, [x for g in survey.state["groups"] for x in g])
+        self.assertIn(moved, survey.state["groups"][2])
+        t.post(f"/surveys/{number}/round/start")
+        self.assertNotIn(absent, in_db(select(Survey).where(Survey.id == number))[0].state["queue"])
+        self.assertIn("осталось спросить", t.get(f"/surveys/{number}/card").text)
+        student = t.card(number)
+        self.answer(number, student, mark="ok")
+        t.post(f"/surveys/{number}/round/next")
+        page = t.get(f"/surveys/{number}/round").text
+        self.assertIn("Не успели спросить", page)
+        self.assertIn("Группы пересаживаются", page)
+        self.assertEqual(t.post(f"/surveys/{number}/round/move", student=moved, to="0").status_code, 403)   # после начала урока группы не меняются
+
+    def test_class_page_ready_under_own_button(self):
+        t = self.t
+        t.prepared(title="Опрос про дроби")
+        t.prepared(title="Ротация про дроби", kind="stations")
+        page = t.get(f"/classes/{t.class_id}").text
+        order = [page.index(x) for x in ("Подготовить опрос по уроку", "Опрос про дроби", "Подготовить урок «Ротация станций»",
+                                         "Ротация про дроби", "Архив опросов")]
+        self.assertEqual(order, sorted(order))
+
+    def test_stations_print_everything(self):
+        t = self.t
+        number = t.prepared(kind="stations")
+        t.get(f"/surveys/{number}/groups")
+        text = "\n".join(x.text for x in Document(io.BytesIO(t.get(f"/surveys/{number}/stations.docx").content)).paragraphs)
+        for part in ("Станция «Самостоятельно»", "Станция «В группе»", "Группа 1", "Кто где сидит", "Ответы к листам", "Копий: "):
+            self.assertIn(part, text)
 
     def test_big_file_refused(self):
         t = self.t

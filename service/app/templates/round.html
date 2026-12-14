@@ -1,8 +1,18 @@
 {% extends "base.html" %}{% import "parts.html" as p with context %}
 {% block back %}{{ p.back('/classes/' ~ s.class_id) }}{% endblock %}{% block title %}Круг {{ round + 1 }} из 3{% endblock %}
 {% block main %}
-<h2 class="ask">Группы садятся по местам</h2>
-<div class="list">{% for name, number in places %}<div class="row tall"><b>{{ name }}</b><span class="tag">Группа {{ number }}</span></div>{% endfor %}</div>
+<h2 class="ask">{{ 'Группы садятся по местам' if round == 0 else 'Группы пересаживаются' }}</h2>
+{{ p.room(round) }}
+{% if round == 0 %}<p class="center muted">Скажите классу: решаем в тетради, пересаживаемся по сигналу.</p>
+{% elif not_asked %}<p class="center muted">Не успели спросить: {{ not_asked|map(attribute='short')|join(', ') }} Следующий опрос начнётся с тех, кого не спросили.</p>{% endif %}
 <form method="post" action="/surveys/{{ s.id }}/round/start"><button class="btn">Начать круг</button></form>
-<a class="btn plain" href="/screen/{{ s.token }}" target="_blank">Экран для класса</a>
+{% if round == 0 %}<p class="hint">Нажмите на имя, чтобы перевести ученика в другую группу или отметить, что его нет на уроке.</p>{% endif %}
+{% for name, number, students in places %}
+<section class="box"><h2 class="station">«{{ name }}»: <span class="gdot g{{ number + 1 }}"></span>Группа {{ number + 1 }}</h2><div class="names">
+{% for x in students %}{% if round == 0 %}<details class="name"><summary>{{ x.short }}</summary><form method="post" action="/surveys/{{ s.id }}/round/move"><input type="hidden" name="student" value="{{ x.id }}">{% for i in range(3) if i != number %}<button name="to" value="{{ i }}">В группу {{ i + 1 }}</button>{% endfor %}<button name="to" value="absent" class="soft">Нет на уроке</button></form></details>{% else %}<span class="chip">{{ x.short }}</span>{% endif %}{% endfor %}
+</div></section>
+{% endfor %}
+{% if absent and round == 0 %}<section class="box"><h2 class="station">Нет на уроке</h2><div class="names">
+{% for x in absent %}<details class="name absent"><summary>{{ x.short }}</summary><form method="post" action="/surveys/{{ s.id }}/round/move"><input type="hidden" name="student" value="{{ x.id }}"><button name="to" value="back" class="soft">Вернуть в группу</button></form></details>{% endfor %}
+</div></section>{% endif %}
 {% endblock %}

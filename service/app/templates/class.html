@@ -1,15 +1,10 @@
 {% extends "base.html" %}{% import "parts.html" as p with context %}
 {% block back %}{{ p.back('/classes') }}{% endblock %}{% block title %}{{ c.name }} · {{ c.subject }}{% endblock %}
-{% block main %}
-<nav class="tabs">
-  <a href="?tab=lesson" class="{{ 'on' if tab != 'control' }}">Перед уроком</a>
-  <a href="?tab=control" class="{{ 'on' if tab == 'control' }}">Перед контрольной</a>
-</nav>
-{% for s in ready %}
+{% macro cards(kind) %}{# готовые уроки этого вида стоят под своей большой кнопкой #}
+{% for s in ready if s.kind == kind %}
 <section class="box">
   {% set saved = s.state.get('saved') %}
   <h2>{{ s.title }}{% if s.status == 'draft' and not saved %}<span class="chip draft-mark">Черновик</span>{% endif %}</h2>
-  {% if s.kind == 'stations' %}<p class="muted">Ротация станций</p>{% endif %}
   {% if s.kind == 'control' and s.state.get('steps') %}<p class="muted">{{ 'По образцу контрольной' if s.state['steps'] == [sample_title] else s.state['steps']|join(', ') }}</p>{% endif %}
   {% if s.status == 'draft' and not saved %}
   <a class="btn plain" href="/surveys/{{ s.id }}/tasks">Продолжить подготовку</a>
@@ -20,16 +15,24 @@
   {% else %}<a class="btn" href="/surveys/{{ s.id }}/card">Продолжить</a>{% endif %}
 </section>
 {% endfor %}
+{% endmacro %}
+{% block main %}
+<nav class="tabs">
+  <a href="?tab=lesson" class="{{ 'on' if tab != 'control' }}">Перед уроком</a>
+  <a href="?tab=control" class="{{ 'on' if tab == 'control' }}">Перед контрольной</a>
+</nav>
 {% if tab == 'control' %}
   <a class="big" href="/classes/{{ c.id }}/control">Подготовить опрос перед контрольной</a>
-  <div class="list">
+  {{ cards('control') }}
+  <div class="list bottom">
     <a class="row go" href="/classes/{{ c.id }}/sheets.pdf">Листы подготовки для учеников</a>
     <a class="row go" href="/classes/{{ c.id }}/stats">Статистика класса</a>
 {% else %}
   <a class="big" href="/classes/{{ c.id }}/prepare/lesson">Подготовить опрос по уроку</a>
-  <a class="big" href="/classes/{{ c.id }}/prepare/stations">Подготовить урок «Ротация станций»</a>
-  <a class="btn plain" href="/classes/{{ c.id }}/stations/help">Как проходит урок «Ротация станций»</a>
-  <div class="list">
+  {{ cards('lesson') }}
+  <a class="big" href="/classes/{{ c.id }}/stations/help">Подготовить урок «Ротация станций»</a>
+  {{ cards('stations') }}
+  <div class="list bottom">
 {% endif %}
     <a class="row go" href="/classes/{{ c.id }}/archive?tab={{ tab }}">Архив опросов</a>
     <a class="row go" href="/classes/{{ c.id }}/students">Ученики</a>

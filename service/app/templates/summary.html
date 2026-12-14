@@ -6,7 +6,7 @@
 {% for student, answers in rows.items() %}
 <details class="person" {{ 'open' if student.id == unfold }}><summary><span>{{ student.short }}</span><span class="dots">{% for a in answers %}{{ p.dot(a.mark) }}{% endfor %}</span><b class="grade">{{ grades.get(student.id, '') }}</b></summary>
   {% for a in answers %}
-  <div class="one">{% if a.task %}<div>{{ p.chips(a.task) }}</div>{% endif %}<p>{{ a.task.text if a.task else 'Задание учителя' }}</p>
+  <div class="one">{% if a.task %}<div>{{ p.chips(a.task, s.kind != 'stations') }}</div>{% endif %}<p>{{ a.task.text if a.task else 'Задание учителя' }}</p>
     {% if open %}<form class="seg" method="post" action="/surveys/{{ s.id }}/fix/{{ a.id }}">{% for key, name in MARKS.items() %}<button name="mark" value="{{ key }}" class="{{ 'on ' ~ key if a.mark == key }}">{{ name }}</button>{% endfor %}</form>
     {% else %}<p class="muted">{{ MARKS[a.mark] }}</p>{% endif %}</div>
   {% endfor %}
@@ -14,6 +14,15 @@
 </details>
 {% endfor %}
 </div>
+{% if open and s.kind == 'stations' %}
+<p class="lesson-head">Ответы к листам: прочитайте классу</p>
+<section class="box answers">
+{% for name, place in (('Самостоятельно', 'paper'), ('В группе', 'group')) %}{% set ts = s.tasks|selectattr('place', 'equalto', place)|sort(attribute='level')|list %}{% if ts %}
+  <b>«{{ name }}»</b>
+  <ol>{% for t in ts %}<li>{{ t.text }} <b>{{ t.answer or 'ответа нет' }}</b></li>{% endfor %}</ol>
+{% endif %}{% endfor %}
+</section>
+{% endif %}
 {% if open %}
 <form method="post" action="/surveys/{{ s.id }}/close" class="stack">
   <label>Дата урока<input type="date" name="day" value="{{ s.date }}" required></label>

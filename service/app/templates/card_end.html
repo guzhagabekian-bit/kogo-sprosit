@@ -6,6 +6,5 @@
 {% if seconds is not none %}
 <h2 class="ask center">Вся группа ответила</h2>
 <form method="post" action="/surveys/{{ s.id }}/round/next"><button class="btn">{{ 'Закончить урок' if round == 2 else 'Следующий круг' }}</button></form>
-<p class="center"><a class="quiet" href="/screen/{{ s.token }}" target="_blank">Экран для класса</a></p>
 {% else %}<h2 class="ask center">Осталось проверить тех, кто у доски</h2>{% endif %}
 {% endblock %}

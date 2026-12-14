@@ -5,7 +5,7 @@
 {% macro card(link, step=0) %}
 {% set t = link.task %}
 <article class="task {{ 'draft' if not link.taken }}">
-  <div>{% if t.id in was %}<span class="chip was">↺ было на уроке</span>{% endif %}{{ p.chips(t) }}</div>
+  <div>{% if t.id in was %}<span class="chip was">↺ было на уроке</span>{% endif %}{{ p.chips(t, s.kind != 'stations') }}</div>
   <p>{{ t.text }}</p>
   {% if t.answer %}<p class="muted">Ответ: {{ t.answer }}</p>{% endif %}
   <div class="acts">
@@ -28,21 +28,23 @@
   {% endfor %}
 {% elif s.kind == 'stations' %}
   {% for name, places in (('С учителем', ('seat', 'board')), ('Самостоятельно', ('paper',)), ('В группе', ('group',))) %}
-  <details class="fold" {{ 'open' if loop.first }}><summary>Станция «{{ name }}»</summary>
-    {% for link in links if link.task.place in places %}{{ card(link) }}{% else %}<p class="empty">Заданий нет</p>{% endfor %}
+  <p class="lesson-head">Станция «{{ name }}»</p>
+  {% for link in links if link.task.place in places %}{{ card(link) }}{% endfor %}
+  <div class="pair">
+    <form method="post" action="/surveys/{{ s.id }}/generate" data-wait="ИИ придумывает задания"><input type="hidden" name="place" value="{{ places[0] }}"><button class="link">{{ 'Придумать ещё' if links|selectattr('task.place', 'in', places)|list else 'Придумать задания' }}</button></form>
     <a class="link" href="/surveys/{{ s.id }}/task?place={{ places[0] }}">+ Своё задание</a>
-  </details>
+  </div>
   {% endfor %}
 {% else %}
   {% for link in links %}{{ card(link) }}{% endfor %}
 {% endif %}
 {% if links|rejectattr('taken')|list %}<form method="post" action="/surveys/{{ s.id }}/take-all"><button class="btn plain">Взять все</button></form>{% endif %}
-{% if s.kind != 'control' %}
+{% if s.kind == 'lesson' %}
 <form method="post" action="/surveys/{{ s.id }}/generate" data-wait="ИИ придумывает задания"><button class="btn soft">{{ 'Придумать ещё задания' if links else 'Придумать задания' }}</button></form>
 {% endif %}
 {% if s.kind == 'lesson' %}<div class="pair"><a class="link" href="/surveys/{{ s.id }}/task">+ Своё задание</a><a class="link" href="/surveys/{{ s.id }}/past">+ Из прошлых уроков</a></div>{% endif %}
 <div class="dock">
-{% if s.kind == 'stations' %}<a class="btn prepare" href="/surveys/{{ s.id }}/groups">Дальше: группы</a>
+{% if s.kind == 'stations' %}<form method="post" action="/surveys/{{ s.id }}/to-groups"><button class="btn prepare">Дальше: группы</button></form>
 {% elif s.tasks %}<form method="post" action="/surveys/{{ s.id }}/ready"><button class="btn prepare">Готово</button></form>{% endif %}
 </div>
 {% if s.tasks %}<p class="center muted">Скачать задания: <a href="/surveys/{{ s.id }}/export.pdf">PDF</a> или <a href="/surveys/{{ s.id }}/export.docx">Word</a></p>{% endif %}

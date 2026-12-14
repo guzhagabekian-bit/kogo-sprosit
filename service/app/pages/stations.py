@@ -1,5 +1,6 @@
 """Урок «Ротация станций»: инструкция, группы, круги и экран для класса."""
 from datetime import datetime
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import select
@@ -10,6 +11,8 @@ from ..db import Student, Survey, Task, get_db
 from .survey import as_pairs, class_history, finish, queue_for, seat_tasks
 
 router = APIRouter()
+
+NO_SEAT_TASKS = "Возьмите хотя бы одно задание для станции «С учителем»."
 
 
 def seconds_left(survey):
@@ -27,18 +30,50 @@ def split(survey, mode):
 
 
 def check_groups(survey):
-    """Новый ученик мог прийти в класс после деления: добавляем его в самую маленькую группу."""
+    """Новый ученик мог прийти в класс после деления: добавляем его в самую маленькую группу.
+    Тех, кого учитель отметил «Нет на уроке», в группы не возвращаем."""
     groups = [list(g) for g in survey.state.get("groups", [])]
-    placed = {s for g in groups for s in g}
+    placed = {s for g in groups for s in g} | set(survey.state.get("absent", []))
     for student in survey.school_class.students:
         if student.id not in placed:
             min(groups, key=len).append(student.id)
     survey.remember(groups=groups)
 
 
+def named_groups(survey):
+    """Группы с учениками по алфавиту: [[ученик, ...], [...], [...]]."""
+    students = {s.id: s for s in survey.school_class.students}
+    return [sorted((students[i] for i in g if i in students), key=lambda s: s.full) for g in survey.state["groups"]]
+
+
+def move(survey, student, to):
+    """Переводит ученика в группу to (0, 1, 2)."""
+    groups = [[s for s in g if s != student] for g in survey.state["groups"]]
+    groups[to].append(student)
+    survey.remember(groups=groups)
+
+
+# ---------- подготовка ----------
+
 @router.get("/classes/{class_id}/stations/help")
 def help_page(request: Request, school_class=Depends(own_class), teacher=Depends(current_teacher)):
+    """Первый шаг подготовки: как проходит урок и сколько длится круг."""
     return page(request, "stations_help.html", c=school_class, minutes=teacher.round_minutes)
+
+
+@router.post("/classes/{class_id}/stations/help")
+def help_done(minutes: int = Form(ge=3, le=20), school_class=Depends(own_class), teacher=Depends(current_teacher), db=Depends(get_db)):
+    teacher.round_minutes = minutes                           # то же число, что в настройках
+    db.commit()
+    return go(f"/classes/{school_class.id}/prepare/stations")
+
+
+@router.post("/surveys/{survey_id}/to-groups")
+def to_groups(survey=Depends(own_survey)):
+    """«Дальше: группы». Без заданий для станции «С учителем» урок не начнётся, поэтому говорим об этом сразу."""
+    if not seat_tasks(survey):
+        return go(f"/surveys/{survey.id}/tasks?error={quote(NO_SEAT_TASKS)}")
+    return go(f"/surveys/{survey.id}/groups")
 
 
 @router.get("/surveys/{survey_id}/groups")
@@ -49,9 +84,7 @@ def groups_page(request: Request, survey=Depends(own_survey), db=Depends(get_db)
         split(survey, "mixed")
     check_groups(survey)
     db.commit()
-    students = {s.id: s for s in survey.school_class.students}
-    groups = [sorted((students[i] for i in g), key=lambda s: s.full) for g in survey.state["groups"]]
-    return page(request, "groups.html", s=survey, c=survey.school_class, groups=groups, mode=survey.state["mode"])
+    return page(request, "groups.html", s=survey, c=survey.school_class, groups=named_groups(survey), mode=survey.state["mode"])
 
 
 @router.post("/surveys/{survey_id}/groups")
@@ -60,34 +93,61 @@ def change_groups(mode: str = Form(""), student: int = Form(0), to: int = Form(0
         raise HTTPException(403)
     if mode in ("similar", "mixed"):
         split(survey, mode)
-    elif any(student in g for g in survey.state["groups"]):   # учитель пересадил ученика в другую группу
-        groups = [[s for s in g if s != student] for g in survey.state["groups"]]
-        groups[to].append(student)
-        survey.remember(groups=groups)
+    elif any(student in g for g in survey.state["groups"]):   # учитель перевёл ученика в другую группу
+        move(survey, student, to)
     db.commit()
     return go(f"/surveys/{survey.id}/groups")
 
+
+# ---------- урок ----------
 
 @router.post("/surveys/{survey_id}/stations/start")
 def start_lesson(survey=Depends(own_survey), teacher=Depends(current_teacher), db=Depends(get_db)):
     if survey.status == "draft":
         if not seat_tasks(survey):
-            return go(f"/surveys/{survey.id}/tasks?error=Возьмите хотя бы одно задание с места.")
+            return go(f"/surveys/{survey.id}/tasks?error={quote(NO_SEAT_TASKS)}")
         if not survey.state.get("groups"):
             split(survey, "mixed")
+        survey.remember(absent=[])                            # кого нет, учитель отмечает в день урока
         check_groups(survey)
         survey.status = "going"
-        survey.remember(round=0, started=None, queue=[], minutes=teacher.round_minutes)
+        survey.remember(round=0, started=None, queue=[], not_asked=[], minutes=teacher.round_minutes)
         db.commit()
     return go(f"/surveys/{survey.id}/round")
 
 
 @router.get("/surveys/{survey_id}/round")
-def round_page(request: Request, survey=Depends(own_survey)):
+def round_page(request: Request, survey=Depends(own_survey), db=Depends(get_db)):
+    """Перед кругом: кто за каким столом. Перед первым кругом учитель может перевести ученика или отметить, что его нет."""
     if survey.status != "going" or survey.state.get("started"):
         return go(f"/surveys/{survey.id}/card")
-    places = [(name, rules.group_at(i, survey.state["round"]) + 1) for i, name in enumerate(rules.STATIONS)]
-    return page(request, "round.html", s=survey, places=places, round=survey.state["round"])
+    r = survey.state["round"]
+    groups = named_groups(survey)
+    places = [(name, rules.group_at(i, r), groups[rules.group_at(i, r)]) for i, name in enumerate(rules.STATIONS)]
+    students = {s.id: s for s in survey.school_class.students}
+    return page(request, "round.html", s=survey, places=places, round=r,
+                absent=[students[i] for i in survey.state.get("absent", []) if i in students],
+                not_asked=[students[i] for i in survey.state.get("not_asked", []) if i in students])
+
+
+@router.post("/surveys/{survey_id}/round/move")
+def move_on_lesson_day(student: int = Form(), to: str = Form(), survey=Depends(own_survey), db=Depends(get_db)):
+    """До начала первого круга: to = 0, 1, 2 - другая группа, absent - нет на уроке, back - вернуть отсутствующего."""
+    if survey.status != "going" or survey.state.get("round") or survey.state.get("started"):
+        raise HTTPException(403)
+    absent = list(survey.state.get("absent", []))
+    if student not in {s.id for s in survey.school_class.students}:
+        raise HTTPException(404)
+    if to == "absent":
+        survey.remember(groups=[[s for s in g if s != student] for g in survey.state["groups"]], absent=absent + [student])
+    elif to == "back" and student in absent:
+        absent.remove(student)
+        survey.remember(absent=absent)
+        check_groups(survey)                                  # вернулся в самую маленькую группу
+    elif to in ("0", "1", "2") and student not in absent:
+        move(survey, student, int(to))
+    db.commit()
+    return go(f"/surveys/{survey.id}/round")
 
 
 @router.post("/surveys/{survey_id}/round/{action}")
@@ -97,7 +157,10 @@ def change_round(action: str, survey=Depends(own_survey), db=Depends(get_db)):
         group = survey.state["groups"][rules.group_at(0, survey.state["round"])]
         survey.remember(started=datetime.now().isoformat(), queue=queue_for(survey, group))
     elif survey.status == "going" and action == "next" and survey.state.get("started"):
-        survey.remember(started=None, queue=[], round=survey.state["round"] + 1)
+        group = survey.state["groups"][rules.group_at(0, survey.state["round"])]
+        answered = {a.student_id for a in survey.answers}
+        survey.remember(started=None, queue=[], round=survey.state["round"] + 1,
+                        not_asked=[s for s in group if s not in answered])   # покажем на экране следующего круга
         answer = finish(survey) if survey.state["round"] >= rules.ROUNDS else go(f"/surveys/{survey.id}/round")
     db.commit()
     return answer

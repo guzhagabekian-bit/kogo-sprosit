@@ -66,8 +66,12 @@ def usual_need(teacher):
     return [(teacher.per_level, level, "seat") for level in (1, 2, 3)] + [(1, level, "board") for level in (1, 2, 3)]
 
 
-def stations_need(teacher):
-    return [(teacher.per_level, level, "seat") for level in (1, 2, 3)] + [(2, 1, "paper"), (2, 2, "paper"), (1, 3, "paper"), (1, 2, "group")]
+def stations_need(teacher, place=""):
+    """Для ротации: в группе у учителя около 9 учеников, поэтому заданий для опроса не меньше 3 каждого уровня.
+    place - только для одной станции (кнопка «Придумать ещё» в её разделе)."""
+    need = ([(max(teacher.per_level, 3), level, "seat") for level in (1, 2, 3)]
+            + [(2, 1, "paper"), (2, 2, "paper"), (1, 3, "paper"), (1, 2, "group")])
+    return [n for n in need if n[2] == place] if place in ("seat", "paper", "group") else need
 
 
 def control_need():
@@ -204,10 +208,11 @@ def ready(survey=Depends(own_survey), db=Depends(get_db)):
 
 
 @router.post("/surveys/{survey_id}/generate")
-def generate(step: int = Form(0), survey=Depends(own_survey), teacher=Depends(current_teacher), db=Depends(get_db)):
+def generate(step: int = Form(0), place: str = Form(""), survey=Depends(own_survey), teacher=Depends(current_teacher), db=Depends(get_db)):
     steps = steps_of(survey)
     topic = steps[min(step, len(steps) - 1)] if steps else survey.title
-    return go(tasks_url(survey, step, ask_ai(db, teacher, survey, [topic], need_for(survey, teacher))))
+    need = stations_need(teacher, place) if survey.kind == "stations" else need_for(survey, teacher)
+    return go(tasks_url(survey, step, ask_ai(db, teacher, survey, [topic], need)))
 
 
 @router.post("/surveys/{survey_id}/links/{link_id}/{action}")

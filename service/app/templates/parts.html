@@ -1,7 +1,19 @@
 {# Кусочки, которые повторяются на разных страницах #}
 {% macro back(url) %}<a class="back" href="{{ url }}" aria-label="Назад">‹</a>{% endmacro %}
 
-{% macro chips(t) %}<span class="chip l{{ t.level }}">{{ LEVELS[t.level] }}</span><span class="chip">{{ PLACES[t.place] }}</span>{% endmacro %}
+{% macro chips(t, place=True) %}<span class="chip l{{ t.level }}">{{ LEVELS[t.level] }}</span>{% if place %}<span class="chip">{{ PLACES[t.place] }}</span>{% endif %}{% endmacro %}
+
+{# Картинка урока «Ротация станций»: три стола и три группы. round - какой круг, от него зависит, кто где сидит #}
+{% macro room(round=0) %}
+<svg viewBox="0 0 360 340" class="room">
+  {% for x, y, name in ((105, 24, 'С учителем'), (12, 220, 'Самостоятельно'), (198, 220, 'В группе')) %}<rect x="{{ x }}" y="{{ y }}" width="150" height="96" rx="18" class="desk"/><text x="{{ x + 75 }}" y="{{ y - 9 }}">{{ name }}</text>{% endfor %}
+  <g class="teacher"><circle cx="300" cy="52" r="13"/><path d="M280 94q0-24 20-24t20 24z"/><text x="300" y="112" class="small">учитель</text></g>
+  {% set tables = ((180, 72), (87, 268), (273, 268)) %}
+  {% for n in (1, 2, 3) %}{% set x, y = tables[(n - 1 - round) % 3] %}<g class="team" data-team="{{ n - 1 }}" style="transform:translate({{ x }}px, {{ y }}px)">
+    {% for dx, dy in ((-17, -17), (17, -17), (-17, 17), (17, 17)) %}<circle cx="{{ dx }}" cy="{{ dy }}" r="14" class="g{{ n }}"/><text x="{{ dx }}" y="{{ dy + 5 }}" class="num">{{ n }}</text>{% endfor %}
+  </g>{% endfor %}
+</svg>
+{% endmacro %}
 
 {% macro error(text) %}{% if text %}<p class="error">{{ text }}</p>{% endif %}{% endmacro %}
 
