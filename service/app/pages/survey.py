@@ -183,11 +183,13 @@ def save_answer(student_id: int = Form(), task_id: int = Form(0), mark: str = Fo
 
 
 @router.post("/surveys/{survey_id}/undo")
-def undo(survey=Depends(own_survey), db=Depends(get_db)):
+def undo(answer: int = Form(0), survey=Depends(own_survey), db=Depends(get_db)):
     """Отменяет последний ответ: карточка этого ученика возвращается."""
     if survey.status != "going" or not survey.answers:
         return go(f"/surveys/{survey.id}/card")
     last = survey.answers[-1]
+    if answer and answer != last.id:                          # второе нажатие подряд: этот ответ уже отменён
+        return go(f"/surveys/{survey.id}/card")
     survey.answers.remove(last)
     queue = [s for s in get_queue(survey) if s != last.student_id]
     survey.at_board[:] = [b for b in survey.at_board if b.student_id != last.student_id]

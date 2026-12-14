@@ -138,6 +138,18 @@ class Scenario(unittest.TestCase):
         self.assertIn('"mark": "part"', t.page.text)
         self.assertEqual(in_db(select(Answer).where(Answer.survey_id == number)), [])
 
+    def test_double_undo_removes_one_answer(self):
+        """Два быстрых нажатия «Отменить» стирают один ответ, а не два."""
+        t = self.t
+        number = t.prepared()
+        t.post(f"/surveys/{number}/start")
+        self.answer(number, t.card(number), mark="ok")
+        self.answer(number, t.card(number), mark="no")
+        answer = re.search(r'name="answer" value="(\d+)"', t.get(f"/surveys/{number}/card").text).group(1)
+        t.post(f"/surveys/{number}/undo", answer=answer)
+        t.post(f"/surveys/{number}/undo", answer=answer)                   # второе нажатие ушло с той же страницы
+        self.assertEqual(len(in_db(select(Answer).where(Answer.survey_id == number))), 1)
+
     def test_double_click_saves_once(self):
         t = self.t
         number = t.prepared()

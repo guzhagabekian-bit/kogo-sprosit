@@ -1,2 +1,2 @@
 {% for b in s.at_board %}<div class="strip"><span>У доски: {{ b.student.short }}</span><a href="/surveys/{{ s.id }}/board/{{ b.id }}">Проверить</a></div>{% endfor %}
-{% if last %}<form class="undo {{ last.mark }}" method="post" action="/surveys/{{ s.id }}/undo"><span>{{ last.student.short }}: {{ MARKS[last.mark]|lower }}</span><button>Отменить</button></form>{% endif %}
+{% if last %}<form class="undo {{ last.mark }}" method="post" action="/surveys/{{ s.id }}/undo"><input type="hidden" name="answer" value="{{ last.id }}"><span>{{ last.student.short }}: {{ MARKS[last.mark]|lower }}</span><button>Отменить</button></form>{% endif %}
