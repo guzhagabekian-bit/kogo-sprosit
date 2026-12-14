@@ -2,7 +2,8 @@
 {% block back %}{{ p.back('/classes/' ~ c.id ~ ('?tab=control' if s.kind == 'control' else '')) }}{% endblock %}
 {% block title %}{% if seconds is not none %}Круг {{ round + 1 }} · <span data-timer="{{ seconds }}"></span>{% else %}{{ s.title }}{% endif %}{% endblock %}
 {% block action %}
-{% if seconds is not none %}<form method="post" action="/surveys/{{ s.id }}/round/next"><button class="end">{{ 'Закончить урок' if round == 2 else 'Следующий круг' }}</button></form>
+{# Случайное нажатие круг не заканчивает: до конца времени сервис переспрашивает, перед концом урока - всегда #}
+{% if seconds is not none %}<form method="post" action="/surveys/{{ s.id }}/round/next"{% if round == 2 %} data-confirm="Закончить урок?"{% elif seconds > 0 %} data-confirm="Закончить круг раньше времени?" data-early{% endif %}><button class="end">{{ 'Закончить урок' if round == 2 else 'Следующий круг' }}</button></form>
 {% else %}<form method="post" action="/surveys/{{ s.id }}/finish"><button class="end">Закончить опрос</button></form>{% endif %}
 {% endblock %}
 {% block main %}

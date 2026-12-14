@@ -437,6 +437,25 @@ class Scenario(unittest.TestCase):
         self.assertNotIn("Не успели спросить", page)
         self.assertEqual(t.post(f"/surveys/{number}/round/move", student=moved, to="0").status_code, 403)   # после начала урока группы не меняются
 
+    def test_round_cannot_end_by_accident(self):
+        """Пока время круга не вышло, «Следующий круг» спрашивает. «Закончить урок» спрашивает всегда."""
+        t = self.t
+        number = t.prepared(kind="stations")
+        t.post(f"/surveys/{number}/stations/start")
+        t.post(f"/surveys/{number}/round/start")
+        early = 'data-confirm="Закончить круг раньше времени?"'
+        self.assertIn(early, t.get(f"/surveys/{number}/card").text)
+        with mock.patch("app.pages.stations.seconds_left", return_value=-5):          # время круга вышло
+            page = t.get(f"/surveys/{number}/card").text
+            self.assertNotIn("data-confirm", page.split("</header>")[0])
+            self.assertIn("Следующий круг", page)
+        for _ in range(2):
+            t.post(f"/surveys/{number}/round/next")
+            t.post(f"/surveys/{number}/round/start")
+        self.assertIn('data-confirm="Закончить урок?"', t.get(f"/surveys/{number}/card").text)
+        with mock.patch("app.pages.stations.seconds_left", return_value=-5):
+            self.assertIn('data-confirm="Закончить урок?"', t.get(f"/surveys/{number}/card").text)
+
     def test_class_page_ready_under_own_button(self):
         t = self.t
         t.prepared(title="Опрос про дроби")
