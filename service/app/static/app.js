@@ -57,8 +57,9 @@ function startTimers() {
     const end = Date.now() + el.dataset.timer * 1000;
     const tick = () => {
       const left = 'stop' in el.dataset ? Number(el.dataset.timer) : Math.max(0, Math.round((end - Date.now()) / 1000));
-      el.textContent = left ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : 'время вышло';
+      el.textContent = left ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : 'Время вышло';
       el.classList.toggle('over', !left);
+      document.body.classList.toggle('time-over', !left);    // надпись целиком, «Следующий круг» становится главной кнопкой
       if (!left) document.querySelectorAll('form[data-early]').forEach(form => delete form.dataset.confirm);   // время вышло: «Следующий круг» больше не переспрашивает
     };
     tick();

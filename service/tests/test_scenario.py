@@ -456,6 +456,16 @@ class Scenario(unittest.TestCase):
         with mock.patch("app.pages.stations.seconds_left", return_value=-5):
             self.assertIn('data-confirm="Закончить урок?"', t.get(f"/surveys/{number}/card").text)
 
+    def test_time_over_fits_the_header(self):
+        """Когда время круга вышло, номер круга уступает место надписи «Время вышло»: она должна читаться целиком."""
+        t = self.t
+        number = t.prepared(kind="stations")
+        t.post(f"/surveys/{number}/stations/start")
+        t.post(f"/surveys/{number}/round/start")
+        self.assertIn('<span class="round-no">Круг 1 · </span><span data-timer=', t.get(f"/surveys/{number}/card").text)
+        self.assertIn("'Время вышло'", Path("app/static/app.js").read_text(encoding="utf-8"))
+        self.assertIn(".time-over .round-no { display:none; }", Path("app/static/style.css").read_text(encoding="utf-8"))
+
     def test_class_page_ready_under_own_button(self):
         t = self.t
         t.prepared(title="Опрос про дроби")

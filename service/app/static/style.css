@@ -21,6 +21,8 @@ small { display:block; font-size:13px; font-weight:400; color:var(--muted); }
 .bar form { flex:none; }
 .end { background:var(--ink); color:#fff; font-weight:700; font-size:14px; padding:10px 14px; border-radius:12px; }
 .over { color:var(--no); }
+.time-over .round-no { display:none; }
+.time-over .bar .end { background:var(--start); }
 main { max-width:520px; margin:0 auto; padding:16px 12px calc(24px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:12px; }
 .stack { display:flex; flex-direction:column; gap:12px; }
 .ask { font-size:22px; line-height:1.25; }
