@@ -487,6 +487,17 @@ class Scenario(unittest.TestCase):
         self.assertNotIn(f"/surveys/{lesson}/stations.pdf", page)
         self.assertEqual(t.get(f"/surveys/{stations}/stations.pdf").status_code, 200)
 
+    def test_guide_opens_from_the_service(self):
+        """Методичка открывается из первого шага ротации и читается на телефоне. В ней те же слова, что на экранах."""
+        t = self.t
+        self.assertIn('href="/static/metodichka.html">Методичка</a>', t.get(f"/classes/{t.class_id}/stations/help").text)
+        guide = t.get("/static/metodichka.html")
+        self.assertEqual(guide.status_code, 200)
+        self.assertIn('name="viewport"', guide.text)
+        self.assertIn("Урок «Ротация станций»", guide.text)
+        for old_words in ("Не успели спросить", "трудное", "«время вышло»"):
+            self.assertNotIn(old_words, guide.text)
+
     def test_class_page_ready_under_own_button(self):
         t = self.t
         t.prepared(title="Опрос про дроби")
