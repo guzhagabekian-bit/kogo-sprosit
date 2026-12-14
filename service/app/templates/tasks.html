@@ -38,15 +38,16 @@
 {% else %}
   {% for link in links %}{{ card(link) }}{% endfor %}
 {% endif %}
-{% if links|rejectattr('taken')|list %}<form method="post" action="/surveys/{{ s.id }}/take-all"><button class="btn plain">Взять все</button></form>{% endif %}
+{% set offered = links|rejectattr('taken')|list %}
+{% if offered and s.tasks %}<form method="post" action="/surveys/{{ s.id }}/take-all"><button class="btn plain">Взять все</button></form>{% endif %}
 {% if s.kind == 'lesson' %}
 <form method="post" action="/surveys/{{ s.id }}/generate" data-wait="ИИ придумывает задания"><button class="btn soft">{{ 'Придумать ещё задания' if links else 'Придумать задания' }}</button></form>
 {% endif %}
 {% if s.kind == 'lesson' %}<div class="pair"><a class="link" href="/surveys/{{ s.id }}/task">+ Своё задание</a><a class="link" href="/surveys/{{ s.id }}/past">+ Из прошлых уроков</a></div>{% endif %}
-<div class="dock">
-{% if s.kind == 'stations' %}<form method="post" action="/surveys/{{ s.id }}/to-groups"><button class="btn prepare">Дальше: группы</button></form>
-{% elif s.tasks %}<form method="post" action="/surveys/{{ s.id }}/ready"><button class="btn prepare">Готово</button></form>{% endif %}
-</div>
+{# Нижняя полоса: одно очевидное следующее действие. Пока ничего не взято, это «Взять все» #}
+{% if offered and not s.tasks %}<div class="dock"><form method="post" action="/surveys/{{ s.id }}/take-all"><button class="btn prepare">Взять все</button></form></div>
+{% elif s.kind == 'stations' %}<div class="dock"><form method="post" action="/surveys/{{ s.id }}/to-groups"><button class="btn prepare">Дальше: группы</button></form></div>
+{% elif s.tasks %}<div class="dock"><form method="post" action="/surveys/{{ s.id }}/ready"><button class="btn prepare">Готово</button></form></div>{% endif %}
 {% if s.tasks %}<p class="center muted">Скачать задания: <a href="/surveys/{{ s.id }}/export.pdf">PDF</a> или <a href="/surveys/{{ s.id }}/export.docx">Word</a></p>{% endif %}
 <form method="post" action="/surveys/{{ s.id }}/delete" data-confirm="Удалить этот опрос?" class="center"><button class="quiet">Удалить опрос</button></form>
 {% endblock %}

@@ -458,6 +458,20 @@ class Scenario(unittest.TestCase):
         survey = in_db(select(Survey).where(Survey.id == number))[0]
         self.assertNotIn(stranger, survey.state["queue"])
 
+    def test_take_all_is_at_hand(self):
+        """Пока ничего не взято, «Взять все» стоит в нижней полосе экрана, а не под длинным списком."""
+        t = self.t
+        for kind, further in (("lesson", "Готово"), ("stations", "Дальше: группы")):
+            t.post(f"/classes/{t.class_id}/prepare/{kind}", title="Деление дробей")
+            number = t.survey_id()
+            dock = t.page.text.split('class="dock"')[1]
+            self.assertIn("Взять все", dock, kind)
+            self.assertNotIn(further, dock, kind)
+            self.assertEqual(t.page.text.count("Взять все"), 1, kind)            # кнопка одна, не две
+            t.post(f"/surveys/{number}/take-all")
+            self.assertIn(further, t.page.text.split('class="dock"')[1], kind)
+            self.assertNotIn("Взять все", t.page.text, kind)
+
     def test_every_page_and_file_opens(self):
         t, c = self.t, self.t.class_id
         student = in_db(select(SchoolClass).where(SchoolClass.id == c))
