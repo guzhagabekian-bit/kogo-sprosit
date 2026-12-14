@@ -12,6 +12,7 @@
   <form method="post" action="/surveys/{{ s.id }}/{{ 'stations/start' if s.kind == 'stations' else 'start' }}"><button class="btn">{{ 'Начать урок' if s.kind == 'stations' else 'Начать опрос' }}</button></form>
   <form method="post" action="/surveys/{{ s.id }}/grades"><button class="quiet center">Оценки: {{ 'ставим' if s.state.get('grades') else 'не ставим' }} · изменить</button></form>
   <a class="link" href="/surveys/{{ s.id }}/tasks">Изменить</a>
+  {% if s.kind == 'stations' %}<a class="link" href="/surveys/{{ s.id }}/stations.pdf">Распечатать всё к уроку</a>{% endif %}
   {% else %}<a class="btn" href="/surveys/{{ s.id }}/card">Продолжить</a>{% endif %}
 </section>
 {% endfor %}

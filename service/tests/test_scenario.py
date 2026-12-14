@@ -475,6 +475,18 @@ class Scenario(unittest.TestCase):
                      "Когда круг заканчивается, группы меняются столами. За урок вы опросите весь класс."):
             self.assertIn(line, page)
 
+    def test_ready_stations_lesson_reminds_to_print(self):
+        """В день урока листы можно распечатать прямо с карточки урока. У обычного опроса такой ссылки нет."""
+        t = self.t
+        lesson = t.prepared(title="Опрос про дроби")
+        stations = t.prepared(title="Ротация про дроби", kind="stations")
+        t.post(f"/surveys/{stations}/to-groups")
+        t.post(f"/surveys/{stations}/ready")
+        page = t.get(f"/classes/{t.class_id}").text
+        self.assertIn(f'href="/surveys/{stations}/stations.pdf">Распечатать всё к уроку</a>', page)
+        self.assertNotIn(f"/surveys/{lesson}/stations.pdf", page)
+        self.assertEqual(t.get(f"/surveys/{stations}/stations.pdf").status_code, 200)
+
     def test_class_page_ready_under_own_button(self):
         t = self.t
         t.prepared(title="Опрос про дроби")
