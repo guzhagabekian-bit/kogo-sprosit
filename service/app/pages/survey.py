@@ -75,7 +75,7 @@ def finish(survey):
         return go(f"/surveys/{survey.id}/board/{survey.at_board[0].id}?ending=1")
     if not survey.answers:                                    # никого не спросили: опрос остаётся готовым
         survey.status = "draft"
-        return go(f"/classes/{survey.class_id}")
+        return go(f"/classes/{survey.class_id}" + ("?tab=control" if survey.kind == "control" else ""))
     survey.status = "check"
     survey.date = survey.date or date.today()
     return go(f"/surveys/{survey.id}/summary")

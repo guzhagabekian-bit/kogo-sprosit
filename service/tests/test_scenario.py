@@ -472,6 +472,22 @@ class Scenario(unittest.TestCase):
             self.assertIn(further, t.page.text.split('class="dock"')[1], kind)
             self.assertNotIn("Взять все", t.page.text, kind)
 
+    def test_control_survey_returns_to_its_tab(self):
+        """Из опроса перед контрольной стрелка «назад» ведёт на вкладку «Перед контрольной»: там стоит «Продолжить»."""
+        t = self.t
+        title = re.findall(r'name="lesson" value="([^"]+)"', t.get(f"/classes/{t.class_id}/control").text)[0]
+        t.post(f"/classes/{t.class_id}/control", lesson=title)
+        number = t.survey_id()
+        t.post(f"/surveys/{number}/take-all")
+        t.post(f"/surveys/{number}/ready")
+        t.post(f"/surveys/{number}/start")
+        back = f'href="/classes/{t.class_id}?tab=control"'
+        self.assertIn(back, t.get(f"/surveys/{number}/card").text)
+        self.assertIn("Продолжить", t.get(f"/classes/{t.class_id}?tab=control").text)
+        t.post(f"/surveys/{number}/finish")                               # никого не спросили: опрос остаётся готовым
+        self.assertTrue(str(t.page.url).endswith("?tab=control"), t.page.url)
+        self.assertIn("Начать опрос", t.page.text)
+
     def test_every_page_and_file_opens(self):
         t, c = self.t, self.t.class_id
         student = in_db(select(SchoolClass).where(SchoolClass.id == c))

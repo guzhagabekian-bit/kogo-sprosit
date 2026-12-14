@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% import "parts.html" as p with context %}
-{% block back %}{{ p.back('/classes/' ~ c.id) }}{% endblock %}
+{% block back %}{{ p.back('/classes/' ~ c.id ~ ('?tab=control' if s.kind == 'control' else '')) }}{% endblock %}
 {% block title %}{% if seconds is not none %}Круг {{ round + 1 }} · <span data-timer="{{ seconds }}"></span>{% else %}{{ s.title }}{% endif %}{% endblock %}
 {% block action %}
 {% if seconds is not none %}<form method="post" action="/surveys/{{ s.id }}/round/next"><button class="end">{{ 'Закончить урок' if round == 2 else 'Следующий круг' }}</button></form>
