@@ -4,7 +4,7 @@
 <h2 class="ask">{{ 'Группы садятся по местам' if round == 0 else 'Группы пересаживаются' }}</h2>
 {{ p.room(round) }}
 {% if round == 0 %}<p class="center muted">Скажите классу: решаем в тетради, пересаживаемся по сигналу.</p>
-{% elif not_asked %}<p class="center muted">Не успели спросить: {{ not_asked|map(attribute='short')|join(', ') }} Следующий опрос начнётся с тех, кого не спросили.</p>{% endif %}
+{% else %}<p class="center muted">Скажите классу: меняемся столами. Ко мне идёт группа {{ places[0][1] + 1 }}.</p>{% endif %}
 <form method="post" action="/surveys/{{ s.id }}/round/start"><button class="btn">Начать круг</button></form>
 {% if round == 0 %}<p class="hint">Нажмите на имя, чтобы перевести ученика в другую группу или отметить, что его нет на уроке.</p>{% endif %}
 {% for name, number, students in places %}

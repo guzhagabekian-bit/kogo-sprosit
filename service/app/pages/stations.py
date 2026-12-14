@@ -111,7 +111,7 @@ def start_lesson(survey=Depends(own_survey), teacher=Depends(current_teacher), d
         survey.remember(absent=[])                            # кого нет, учитель отмечает в день урока
         check_groups(survey)
         survey.status = "going"
-        survey.remember(round=0, started=None, queue=[], not_asked=[], minutes=teacher.round_minutes)
+        survey.remember(round=0, started=None, queue=[], minutes=teacher.round_minutes)
         db.commit()
     return go(f"/surveys/{survey.id}/round")
 
@@ -126,8 +126,7 @@ def round_page(request: Request, survey=Depends(own_survey), db=Depends(get_db))
     places = [(name, rules.group_at(i, r), groups[rules.group_at(i, r)]) for i, name in enumerate(rules.STATIONS)]
     students = {s.id: s for s in survey.school_class.students}
     return page(request, "round.html", s=survey, places=places, round=r,
-                absent=[students[i] for i in survey.state.get("absent", []) if i in students],
-                not_asked=[students[i] for i in survey.state.get("not_asked", []) if i in students])
+                absent=[students[i] for i in survey.state.get("absent", []) if i in students])
 
 
 @router.post("/surveys/{survey_id}/round/move")
@@ -157,10 +156,7 @@ def change_round(action: str, survey=Depends(own_survey), db=Depends(get_db)):
         group = survey.state["groups"][rules.group_at(0, survey.state["round"])]
         survey.remember(started=datetime.now().isoformat(), queue=queue_for(survey, group))
     elif survey.status == "going" and action == "next" and survey.state.get("started"):
-        group = survey.state["groups"][rules.group_at(0, survey.state["round"])]
-        answered = {a.student_id for a in survey.answers}
-        survey.remember(started=None, queue=[], round=survey.state["round"] + 1,
-                        not_asked=[s for s in group if s not in answered])   # покажем на экране следующего круга
+        survey.remember(started=None, queue=[], round=survey.state["round"] + 1)
         answer = finish(survey) if survey.state["round"] >= rules.ROUNDS else go(f"/surveys/{survey.id}/round")
     db.commit()
     return answer

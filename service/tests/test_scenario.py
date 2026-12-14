@@ -432,8 +432,9 @@ class Scenario(unittest.TestCase):
         self.answer(number, student, mark="ok")
         t.post(f"/surveys/{number}/round/next")
         page = t.get(f"/surveys/{number}/round").text
-        self.assertIn("Не успели спросить", page)
         self.assertIn("Группы пересаживаются", page)
+        self.assertIn("Скажите классу: меняемся столами. Ко мне идёт группа 2.", page)   # что сказать, а не список фамилий
+        self.assertNotIn("Не успели спросить", page)
         self.assertEqual(t.post(f"/surveys/{number}/round/move", student=moved, to="0").status_code, 403)   # после начала урока группы не меняются
 
     def test_class_page_ready_under_own_button(self):
