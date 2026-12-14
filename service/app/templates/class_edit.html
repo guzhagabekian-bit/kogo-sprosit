@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/classes') }}{% endblock %}{% block title %}{{ c.name }}: ученики{% endblock %}
+{% block main %}
+<form method="post" action="/classes/{{ c.id }}/add" class="inline"><input name="names" placeholder="Фамилия Имя Отчество" required><button class="btn small">Добавить</button></form>
+<div class="list">
+{% for s in c.students %}
+  <div class="row"><span>{{ s.full }}</span>
+  <form method="post" action="/classes/{{ c.id }}/remove/{{ s.id }}" data-confirm="Убрать ученика? Его ответы тоже удалятся."><button class="quiet">убрать</button></form></div>
+{% endfor %}
+</div>
+{% endblock %}

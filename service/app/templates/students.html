@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/classes/' ~ c.id) }}{% endblock %}{% block title %}Ученики{% endblock %}
+{% block main %}<div class="list">{% for s in c.students %}<a class="row go" href="/classes/{{ c.id }}/students/{{ s.id }}">{{ s.full }}</a>{% endfor %}</div>{% endblock %}

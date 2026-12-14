@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ru">
+<head>
+{% include "head.html" %}
+</head>
+<body class="hello">
+<div class="deck" aria-hidden="true">
+  <div><b>Саркисян</b>Давид<i class="no">✕</i></div>
+  <div><b>Морозова</b>Ксения<i class="part">≈</i></div>
+  <div><b>Егоров</b>Иван<i class="ok">✓</i></div>
+</div>
+<h1>{{ APP_NAME }}</h1>
+<a class="btn" id="begin" href="/classes">Начать</a>
+<script src="/static/start.js?v={{ VERSION }}"></script>
+</body>
+</html>

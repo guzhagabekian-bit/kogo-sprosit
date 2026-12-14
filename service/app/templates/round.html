@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/classes/' ~ s.class_id) }}{% endblock %}{% block title %}Круг {{ round + 1 }} из 3{% endblock %}
+{% block main %}
+<h2 class="ask">Группы садятся по местам</h2>
+<div class="list">{% for name, number in places %}<div class="row tall"><b>{{ name }}</b><span class="tag">Группа {{ number }}</span></div>{% endfor %}</div>
+<form method="post" action="/surveys/{{ s.id }}/round/start"><button class="btn">Начать круг</button></form>
+<a class="btn plain" href="/screen/{{ s.token }}" target="_blank">Экран для класса</a>
+{% endblock %}

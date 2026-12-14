@@ -1,0 +1,332 @@
+"""Проход по сервису, как его проходит учитель: от регистрации до выгрузки в файл."""
+import io
+import re
+import unittest
+
+from docx import Document
+from fastapi.testclient import TestClient
+from pptx import Presentation
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import config, export
+from app.db import AiCall, Answer, Grade, SchoolClass, Survey, Task, engine
+from app.main import app
+from app.pages.reports import to_repeat
+
+
+def sample_files():
+    """По одному маленькому файлу каждого вида."""
+    doc, out_doc = Document(), io.BytesIO()
+    doc.add_paragraph("Умножение дробей"); doc.save(out_doc)
+    show, out_show = Presentation(), io.BytesIO()
+    slide = show.slides.add_slide(show.slide_layouts[5]); slide.shapes.title.text = "Умножение дробей"; show.save(out_show)
+    pdf = export.to_pdf([("h1", "Умножение дробей")])
+    return {"a.txt": "Умножение дробей".encode(), "a.pdf": pdf, "a.docx": out_doc.getvalue(), "a.pptx": out_show.getvalue()}
+
+
+class Teacher:
+    """Один учитель в своём браузере."""
+
+    def __init__(self):
+        self.http = TestClient(app)
+        self.page = self.http.get("/classes")                        # никакой регистрации: классы открываются сразу
+        self.class_id = int(re.search(r"/classes/(\d+)\"", self.page.text).group(1))
+
+    def get(self, url):
+        self.page = self.http.get(url)
+        return self.page
+
+    def post(self, url, **data):
+        self.page = self.http.post(url, data=data)
+        return self.page
+
+    def survey_id(self):
+        return int(re.search(r"/surveys/(\d+)", str(self.page.url)).group(1))
+
+    def prepared(self, title="Умножение дробей", kind="lesson"):
+        """Готовит опрос и берёт все задания."""
+        self.post(f"/classes/{self.class_id}/prepare/{kind}", title=title)
+        number = self.survey_id()
+        self.post(f"/surveys/{number}/take-all", step=0)
+        return number
+
+    def card(self, number):
+        """Открывает карточку и возвращает ученика, который на ней."""
+        self.get(f"/surveys/{number}/card")
+        found = re.search(r'name="student_id" value="(\d+)"', self.page.text)
+        return int(found.group(1)) if found else None
+
+
+def in_db(question):
+    with Session(engine) as db:
+        return db.scalars(question).all()
+
+
+class Scenario(unittest.TestCase):
+    def setUp(self):
+        self.t = Teacher()
+
+    def answer(self, number, student, **data):
+        task = in_db(select(Task).where(Task.topic == "Умножение дробей", Task.place == "seat").order_by(Task.id.desc()))[0]
+        return self.t.post(f"/surveys/{number}/answer", student_id=student, task_id=data.pop("task_id", task.id), **data)
+
+    def test_whole_lesson(self):
+        t = self.t
+        number = t.prepared()
+        t.post(f"/surveys/{number}/start")
+        first = t.card(number)
+        self.answer(number, first, mark="ok", grade=5)
+        second = t.card(number)
+        self.assertNotEqual(first, second)
+        self.answer(number, second)                                   # смахнули без отметки: записи нет
+        self.assertEqual(len(in_db(select(Answer).where(Answer.survey_id == number))), 1)
+        third = t.card(number)
+        self.assertNotIn(third, (first, second))
+        self.answer(number, third, mark="no", action="again")         # ещё одно задание тому же
+        self.assertEqual(t.card(number), third)
+        self.answer(number, third, mark="ok", grade=4)
+        t.post(f"/surveys/{number}/finish")
+        self.assertIn("/summary", str(t.page.url))
+        self.assertEqual(t.page.text.count('class="person"'), 2)
+        t.post(f"/surveys/{number}/close", day="2026-12-01")
+        survey = in_db(select(Survey).where(Survey.id == number))[0]
+        self.assertEqual((survey.status, str(survey.date)), ("archive", "2026-12-01"))
+        answer = in_db(select(Answer).where(Answer.survey_id == number))[0]
+        self.assertEqual(t.post(f"/surveys/{number}/fix/{answer.id}", mark="no").status_code, 403)      # архив не меняется
+        self.assertEqual(t.post(f"/surveys/{number}/grade/{first}", grade=2).status_code, 403)
+
+    def test_grades_only_when_teacher_wants(self):
+        t = self.t
+        number = t.prepared()
+        t.post(f"/surveys/{number}/start")
+        first = t.card(number)
+        self.assertNotIn('data-choice="grade"', t.page.text)              # оценки выключены: на карточке их нет
+        self.answer(number, first, mark="ok", grade=5)
+        self.assertEqual(in_db(select(Grade).where(Grade.survey_id == number)), [])
+        other = t.prepared()
+        t.post(f"/surveys/{other}/grades")                                 # учитель включил оценки до начала
+        t.post(f"/surveys/{other}/start")
+        second = t.card(other)
+        self.assertIn('data-choice="grade"', t.page.text)
+        self.answer(other, second, mark="ok", grade=5)
+        self.assertEqual([g.value for g in in_db(select(Grade).where(Grade.survey_id == other))], [5])
+
+    def test_summary_leaves_class_screen(self):
+        t = self.t
+        number = t.prepared()
+        t.post(f"/surveys/{number}/start")
+        self.answer(number, t.card(number), mark="ok")
+        t.post(f"/surveys/{number}/finish")
+        self.assertIn("/summary", str(t.page.url))                        # итог учитель видит сразу
+        survey = in_db(select(Survey).where(Survey.id == number))[0]
+        t.get(f"/classes/{survey.class_id}")                               # ушёл с итога, не нажав «Сохранить»
+        self.assertNotIn("Открыть итог", t.page.text)
+        self.assertNotIn(f"/surveys/{number}/", t.page.text)
+        self.assertEqual(in_db(select(Survey).where(Survey.id == number))[0].status, "archive")
+
+    def test_undo_returns_card(self):
+        t = self.t
+        number = t.prepared()
+        t.post(f"/surveys/{number}/start")
+        first = t.card(number)
+        self.answer(number, first, mark="part", grade=3)
+        t.post(f"/surveys/{number}/undo")
+        self.assertIn(f'name="student_id" value="{first}"', t.page.text)
+        self.assertIn('"mark": "part"', t.page.text)
+        self.assertEqual(in_db(select(Answer).where(Answer.survey_id == number)), [])
+
+    def test_double_click_saves_once(self):
+        t = self.t
+        number = t.prepared()
+        t.post(f"/surveys/{number}/start")
+        first = t.card(number)
+        self.answer(number, first, mark="ok")
+        self.answer(number, first, mark="ok")
+        self.assertEqual(len(in_db(select(Answer).where(Answer.survey_id == number))), 1)
+
+    def test_board_and_second_task(self):
+        t = self.t
+        number = t.prepared()
+        t.post(f"/surveys/{number}/start")
+        first = t.card(number)
+        self.answer(number, first, action="board")
+        self.assertIn("У доски:", t.page.text)
+        t.post(f"/surveys/{number}/finish")                            # закончить нельзя, пока у доски кто-то стоит
+        place = str(t.page.url).split("?")[0]
+        t.post(place, mark="ok", grade=5, action="more")
+        t.post(place, mark="part", grade=4, action="done", ending=1)
+        self.assertIn("/summary", str(t.page.url))
+        answers = in_db(select(Answer).where(Answer.survey_id == number))
+        self.assertEqual([(a.mark, a.at_board) for a in answers], [("ok", True), ("part", True)])
+        self.assertNotEqual(answers[0].task_id, answers[1].task_id)
+
+    def test_own_board_task_and_versions(self):
+        t = self.t
+        number = t.prepared()
+        t.post(f"/surveys/{number}/task", text="Решите у доски", answer="42", place="board", level=3)
+        self.assertIn("Ответ: 42", t.page.text)
+        link = re.findall(rf"/surveys/{number}/task/(\d+)", t.page.text)[-1]
+        t.post(f"/surveys/{number}/task", text="Новый текст", answer="43", place="board", level=3, link_id=link)
+        self.assertIn("Решите у доски", t.get(f"/surveys/{number}/task/{link}").text)
+
+    def test_editing_past_task_does_not_change_archive(self):
+        t = self.t
+        number = t.prepared()
+        page = t.get(f"/surveys/{number}/past").text
+        task_id = int(re.search(r'name="task" value="(\d+)"', page).group(1))
+        before = in_db(select(Task).where(Task.id == task_id))[0].text
+        t.post(f"/surveys/{number}/past", task=task_id)
+        link = re.findall(rf"/surveys/{number}/task/(\d+)", t.page.text)[-1]
+        t.post(f"/surveys/{number}/task", text="Другое", answer="", place="seat", level=1, link_id=link)
+        self.assertEqual(in_db(select(Task).where(Task.id == task_id))[0].text, before)
+
+    def test_control_by_lessons(self):
+        t = self.t
+        page = t.get(f"/classes/{t.class_id}/control/lessons").text
+        titles = re.findall(r'name="lesson" value="([^"]+)"', page)[:2]
+        t.post(f"/classes/{t.class_id}/control/lessons", lesson=titles)
+        number = t.survey_id()
+        self.assertIn("Урок 1 из 2", t.page.text)
+        t.post(f"/surveys/{number}/generate", step=1)
+        self.assertIn("Урок 2 из 2", t.page.text)
+        t.post(f"/surveys/{number}/smart")
+        t.post(f"/surveys/{number}/generate", step=1)                  # после «Набрать за меня» ИИ по-прежнему знает урок
+        self.assertEqual(in_db(select(Task).where(Task.topic == "Опрос по пройденным урокам")), [])
+        self.assertEqual({x.topic for x in in_db(select(Task).where(Task.text.like("Учебное%"), Task.topic.in_(titles)))}, set(titles))
+        t.post(f"/surveys/{number}/start")
+        self.assertIsNotNone(t.card(number))
+
+    def test_control_by_sample(self):
+        t = self.t
+        t.page = t.http.post(f"/classes/{t.class_id}/prepare/sample")
+        self.assertIn("Приложите образец", t.page.text)
+        t.page = t.http.post(f"/classes/{t.class_id}/prepare/sample", files={"upload": ("k.txt", "1) Сложите 1/2 и 1/3".encode())})
+        self.assertIn("Учебное задание", t.page.text)
+
+    def test_four_file_formats(self):
+        for name, data in sample_files().items():
+            page = self.t.http.post(f"/classes/{self.t.class_id}/prepare/lesson", data={"title": "Урок " + name}, files={"upload": (name, data)})
+            self.assertIn("/tasks", str(page.url), name)
+            survey = in_db(select(Survey).where(Survey.title == "Урок " + name))[-1]
+            self.assertIn("Умножение дробей", survey.material, name)
+
+    def test_stations(self):
+        t = self.t
+        number = t.prepared(kind="stations")
+        t.get(f"/surveys/{number}/groups")
+        t.post(f"/surveys/{number}/stations/start")
+        asked = set()
+        for r in range(3):
+            self.assertIn(f"Круг {r + 1} из 3", t.get(f"/surveys/{number}/round").text)
+            t.post(f"/surveys/{number}/round/start")
+            student = t.card(number)
+            asked.add(student)
+            self.answer(number, student, mark="ok")
+            t.post(f"/surveys/{number}/round/next")
+        self.assertIn("/summary", str(t.page.url))
+        self.assertEqual(len(asked), 3)
+
+    def test_class_screen_hides_secrets(self):
+        t = self.t
+        number = t.prepared(kind="stations")
+        t.post(f"/surveys/{number}/stations/start")
+        t.post(f"/surveys/{number}/round/start")
+        survey = in_db(select(Survey).where(Survey.id == number))[0]
+        page = TestClient(app).get(f"/screen/{survey.token}").text     # без входа
+        self.assertIn("Самостоятельно", page)
+        for secret in ("ответ", "сложный", "Верно"):
+            self.assertNotIn(secret, page)
+
+    def test_strangers_see_nothing(self):
+        number = self.t.prepared()
+        other = Teacher()
+        for url in (f"/classes/{self.t.class_id}", f"/classes/{self.t.class_id}/report.pdf", f"/surveys/{number}/tasks", f"/surveys/{number}/export.pdf"):
+            self.assertEqual(other.get(url).status_code, 404, url)
+        self.assertEqual(other.post(f"/surveys/{number}/delete").status_code, 404)
+        self.assertEqual(TestClient(app).get(f"/classes/{self.t.class_id}").status_code, 404)      # и новичок без cookie тоже
+
+    def test_comes_back_to_the_same_classes(self):
+        page = self.t.get("/classes").text
+        self.assertEqual(page.count('class="tile"'), 2)
+        self.assertIn(f'/classes/{self.t.class_id}"', page)
+
+    def test_mistakes_look_human(self):
+        page = self.t.get("/nothing")
+        self.assertEqual(page.status_code, 404)
+        self.assertIn("Такой страницы нет", page.text)
+        self.assertIn("Не все поля заполнены", self.t.post("/classes/new", name="6А").text)
+
+    def test_ai_total_limit(self):
+        """Новый посетитель без cookie не обходит общий лимит."""
+        db = Session(engine)
+        used = len(db.scalars(select(AiCall)).all())
+        db.close()
+        old, config.AI_TOTAL_LIMIT = config.AI_TOTAL_LIMIT, used + 1
+        try:
+            self.t.post(f"/classes/{self.t.class_id}/prepare/lesson", title="Тема")
+            other = Teacher()
+            other.post(f"/classes/{other.class_id}/prepare/lesson", title="Тема")
+            page = other.page.text
+            self.assertIn("запросы к ИИ закончились", page)
+        finally:
+            config.AI_TOTAL_LIMIT = old
+
+    def test_ai_limit(self):
+        old, config.AI_DAILY_LIMIT = config.AI_DAILY_LIMIT, 1
+        try:
+            number = self.t.prepared()
+            self.t.post(f"/surveys/{number}/generate", step=0)
+            self.assertIn("запросы к ИИ закончились", self.t.page.text)
+        finally:
+            config.AI_DAILY_LIMIT = old
+
+    def test_without_key_teacher_can_work(self):
+        old, config.AI_FAKE, config.GIGACHAT_KEY = config.AI_FAKE, False, ""
+        try:
+            self.t.post(f"/classes/{self.t.class_id}/prepare/lesson", title="Умножение дробей")
+            self.assertIn("ИИ ещё не подключён", self.t.page.text)
+            number = self.t.survey_id()
+            self.t.post(f"/surveys/{number}/task", text="Своё", answer="1", place="seat", level=1)
+            self.t.post(f"/surveys/{number}/start")
+            self.assertIsNotNone(self.t.card(number))
+        finally:
+            config.AI_FAKE = old
+
+    def test_removed_student_disappears(self):
+        t = self.t
+        number = t.prepared()
+        t.post(f"/surveys/{number}/start")
+        student = t.card(number)
+        t.post(f"/classes/{t.class_id}/remove/{student}")
+        self.assertEqual(in_db(select(Answer).where(Answer.student_id == student)), [])
+        self.assertNotEqual(t.card(number), student)
+
+    def test_every_page_and_file_opens(self):
+        t, c = self.t, self.t.class_id
+        student = in_db(select(SchoolClass).where(SchoolClass.id == c))
+        with Session(engine) as db:
+            student = db.get(SchoolClass, c).students[0].id
+            archived = db.scalars(select(Survey.id).where(Survey.class_id == c, Survey.status == "archive")).first()
+        number = t.prepared()
+        urls = ["/", "/classes", "/settings", "/classes/new", f"/classes/{c}", f"/classes/{c}?tab=control", f"/classes/{c}/edit", f"/classes/{c}/archive",
+                f"/classes/{c}/archive?tab=control", f"/classes/{c}/students", f"/classes/{c}/students/{student}", f"/classes/{c}/stats",
+                f"/classes/{c}/control", f"/classes/{c}/stations/help",
+                f"/surveys/{archived}/summary", f"/surveys/{archived}/summary.pdf", f"/surveys/{archived}/summary.docx",
+                f"/classes/{c}/report.pdf", f"/classes/{c}/report.docx", f"/classes/{c}/sheets.pdf", f"/surveys/{number}/export.pdf",
+                f"/surveys/{number}/export.docx", f"/surveys/{number}/stations.pdf", f"/surveys/{number}/task"]
+        for url in urls:
+            self.assertEqual(t.get(url).status_code, 200, url)
+
+
+class Statistics(unittest.TestCase):
+    def test_counts_students_by_last_answer(self):
+        def got(mark):
+            return Answer(mark=mark, task=Task(topic="Дроби", text=""))
+        easy = Answer(mark="ok", task=Task(topic="Сложение", text=""))
+        history = {1: [got("no"), got("ok")], 2: [got("no"), easy], 3: [got("part")], 4: []}
+        self.assertEqual(to_repeat(history), [("Дроби", {"ok": 1, "part": 1, "no": 1})])
+
+
+if __name__ == "__main__":
+    unittest.main()

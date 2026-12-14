@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/classes/' ~ c.id ~ '?tab=control') }}{% endblock %}{% block title %}Опрос перед контрольной{% endblock %}
+{% block main %}
+<h2 class="ask">Из чего собрать опрос?</h2>
+<a class="big" href="/classes/{{ c.id }}/prepare/sample">По образцу контрольной</a>
+<a class="big" href="/classes/{{ c.id }}/control/lessons">По пройденным урокам</a>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/surveys/' ~ s.id ~ '/card') }}{% endblock %}{% block title %}Выбрать самому{% endblock %}
+{% block main %}
+<input id="find" placeholder="Фамилия или имя">
+<form id="pick" method="post" class="stack">
+  <div class="list">{% for x in students %}<div class="row check" data-name="{{ x.full|lower }}"><input type="checkbox" value="{{ x.id }}" aria-label="Отметить {{ x.full }}"><button name="student" value="{{ x.id }}">{{ x.full }}</button></div>{% endfor %}</div>
+  <div class="dock" hidden><button class="btn" id="asked">Спросить отмеченных</button></div>
+</form>
+{% endblock %}
+{% block script %}<script src="/static/pick.js?v={{ VERSION }}"></script>{% endblock %}

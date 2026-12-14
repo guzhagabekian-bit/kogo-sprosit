@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block action %}<a class="mini" href="/settings">Настройки</a>{% endblock %}
+{% block main %}
+<script>if (sessionStorage.getItem('fromStart')) document.documentElement.classList.add('arrive'); sessionStorage.removeItem('fromStart');</script>
+{% for c in classes %}
+<div class="tile"><a href="/classes/{{ c.id }}"><b>{{ c.name }}</b><span>{{ c.subject }}</span></a><a class="quiet" href="/classes/{{ c.id }}/edit">изменить</a></div>
+{% endfor %}
+<a class="btn plain" href="/classes/new">Новый класс</a>
+{% endblock %}

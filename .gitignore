@@ -1,0 +1,11 @@
+# В репозиторий идёт только сервис и инструкция
+/presentation/
+/sketch/
+/tools/
+/docs/
+service/.env
+service/.venv/
+service/data/
+__pycache__/
+.DS_Store
+~$*

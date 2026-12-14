@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/classes') }}{% endblock %}{% block title %}{{ c.name }} · {{ c.subject }}{% endblock %}
+{% block main %}
+<nav class="tabs">
+  <a href="?tab=lesson" class="{{ 'on' if tab != 'control' }}">Перед уроком</a>
+  <a href="?tab=control" class="{{ 'on' if tab == 'control' }}">Перед контрольной</a>
+</nav>
+{% for s in ready %}
+<section class="box">
+  <h2>{{ s.title }}</h2>
+  {% if s.kind == 'stations' %}<p class="muted">Ротация станций</p>{% endif %}
+  {% if s.status == 'draft' %}
+  <form method="post" action="/surveys/{{ s.id }}/{{ 'stations/start' if s.kind == 'stations' else 'start' }}"><button class="btn">{{ 'Начать урок' if s.kind == 'stations' else 'Начать опрос' }}</button></form>
+  <form method="post" action="/surveys/{{ s.id }}/grades"><button class="quiet center">Оценки: {{ 'ставим' if s.state.get('grades') else 'не ставим' }} · изменить</button></form>
+  <a class="link" href="/surveys/{{ s.id }}/tasks">Изменить</a>
+  {% else %}<a class="btn" href="/surveys/{{ s.id }}/card">Продолжить</a>{% endif %}
+</section>
+{% endfor %}
+{% if tab == 'control' %}
+  <a class="big" href="/classes/{{ c.id }}/control">Подготовить опрос перед контрольной</a>
+  <div class="list">
+    <a class="row go" href="/classes/{{ c.id }}/sheets.pdf">Листы подготовки для учеников</a>
+    <a class="row go" href="/classes/{{ c.id }}/stats">Статистика класса</a>
+{% else %}
+  <a class="big" href="/classes/{{ c.id }}/prepare/lesson">Подготовить опрос по уроку</a>
+  <a class="big" href="/classes/{{ c.id }}/prepare/stations">Подготовить урок «Ротация станций»</a>
+  <a class="btn plain" href="/classes/{{ c.id }}/stations/help">Как проходит урок «Ротация станций»</a>
+  <div class="list">
+{% endif %}
+    <a class="row go" href="/classes/{{ c.id }}/archive?tab={{ tab }}">Архив опросов</a>
+    <a class="row go" href="/classes/{{ c.id }}/students">Ученики</a>
+  </div>
+{% endblock %}

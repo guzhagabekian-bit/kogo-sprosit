@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/classes') }}{% endblock %}{% block title %}Новый класс{% endblock %}
+{% block main %}
+<form method="post" class="stack">
+  <label>Класс<input name="name" placeholder="6А" required></label>
+  <label>Предмет<input name="subject" placeholder="математика" required></label>
+  <label>Ученики: каждый с новой строки<textarea name="names" rows="9" placeholder="Павлов Григорий Андреевич" required></textarea></label>
+  <button class="btn">Создать класс</button>
+</form>
+{% endblock %}

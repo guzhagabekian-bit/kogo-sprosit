@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/surveys/' ~ s.id ~ '/tasks?step=' ~ step) }}{% endblock %}{% block title %}{{ 'Задание' if link else 'Своё задание' }}{% endblock %}
+{% block main %}
+<form method="post" action="/surveys/{{ s.id }}/task" class="stack">
+  <input type="hidden" name="step" value="{{ step }}"><input type="hidden" name="link_id" value="{{ link.id if link else 0 }}">
+  {% if task.place in ('seat', 'board') %}
+  <div class="seg">{% for key in ('seat', 'board') %}<label><input type="radio" name="place" value="{{ key }}" {{ 'checked' if task.place == key }}><span>{{ PLACES[key]|capitalize }}</span></label>{% endfor %}</div>
+  {% else %}<input type="hidden" name="place" value="{{ task.place }}">{% endif %}
+  <div class="seg">{% for n, name in LEVELS.items() %}<label><input type="radio" name="level" value="{{ n }}" {{ 'checked' if task.level == n }}><span>{{ name|capitalize }}</span></label>{% endfor %}</div>
+  <label>Задание<textarea name="text" rows="4" required>{{ task.text }}</textarea></label>
+  <label>Верный ответ<textarea name="answer" rows="2">{{ task.answer }}</textarea></label>
+  <button class="btn">Сохранить</button>
+</form>
+{% if link and task.versions %}
+<h3 class="cap">Прежние версии</h3>
+{% for v in task.versions %}
+<form method="post" action="/surveys/{{ s.id }}/task" class="task">
+  <input type="hidden" name="step" value="{{ step }}"><input type="hidden" name="link_id" value="{{ link.id }}"><input type="hidden" name="text" value="{{ v.text }}"><input type="hidden" name="answer" value="{{ v.answer }}"><input type="hidden" name="level" value="{{ v.level }}"><input type="hidden" name="place" value="{{ v.place }}">
+  <div>{{ p.chips(v) }}</div><p>{{ v.text }}</p>{% if v.answer %}<p class="muted">Ответ: {{ v.answer }}</p>{% endif %}<div class="acts"><button>Вернуть</button></div>
+</form>
+{% endfor %}{% endif %}
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/classes/' ~ c.id ~ ('' if open else '/archive') ~ ('?tab=control' if s.kind == 'control' else '')) }}{% endblock %}{% block title %}{{ 'Итог' if open else long_date(s.date) }}{% endblock %}
+{% block main %}
+<h2 class="ask">{{ s.title }}</h2>
+<div class="list">
+{% for student, answers in rows.items() %}
+<details class="person" {{ 'open' if student.id == unfold }}><summary><span>{{ student.short }}</span><span class="dots">{% for a in answers %}{{ p.dot(a.mark) }}{% endfor %}</span><b class="grade">{{ grades.get(student.id, '') }}</b></summary>
+  {% for a in answers %}
+  <div class="one">{% if a.task %}<div>{{ p.chips(a.task) }}</div>{% endif %}<p>{{ a.task.text if a.task else 'Задание учителя' }}</p>
+    {% if open %}<form class="seg" method="post" action="/surveys/{{ s.id }}/fix/{{ a.id }}">{% for key, name in MARKS.items() %}<button name="mark" value="{{ key }}" class="{{ 'on ' ~ key if a.mark == key }}">{{ name }}</button>{% endfor %}</form>
+    {% else %}<p class="muted">{{ MARKS[a.mark] }}</p>{% endif %}</div>
+  {% endfor %}
+  {% if open and s.state.get('grades') %}<form class="grades" method="post" action="/surveys/{{ s.id }}/grade/{{ student.id }}"><span>Оценка</span>{% for n in (5, 4, 3, 2) %}<button name="grade" value="{{ n }}" class="{{ 'on' if grades.get(student.id) == n }}">{{ n }}</button>{% endfor %}</form>{% endif %}
+</details>
+{% endfor %}
+</div>
+{% if open %}
+<form method="post" action="/surveys/{{ s.id }}/close" class="stack">
+  <label>Дата урока<input type="date" name="day" value="{{ s.date }}" required></label>
+  <button class="btn">Сохранить в архив</button>
+</form>
+{% else %}<p class="center muted">Скачать: <a href="/surveys/{{ s.id }}/summary.pdf">PDF</a> или <a href="/surveys/{{ s.id }}/summary.docx">Word</a></p>{% endif %}
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/classes') }}{% endblock %}{% block title %}Настройки{% endblock %}
+{% block main %}
+<form method="post" class="stack">
+  <label>Сколько заданий каждого уровня придумывает ИИ за один раз<small class="muted">Лёгких, средних и сложных поровну. Больше заданий - дольше ждать.</small><input type="number" name="per_level" min="1" max="4" value="{{ teacher.per_level }}"></label>
+  <label>Скольким ученикам можно передать одно задание<small class="muted">Если ученик не ответил, кнопка «Это задание другому ученику» отдаёт задание следующему.</small><input type="number" name="max_tries" min="1" max="5" value="{{ teacher.max_tries }}"></label>
+  <label>Сколько минут длится один круг урока «Ротация станций»<small class="muted">Потом группы меняются местами.</small><input type="number" name="round_minutes" min="3" max="20" value="{{ teacher.round_minutes }}"></label>
+  <button class="btn">Сохранить</button>
+</form>
+{% endblock %}

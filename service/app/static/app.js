@@ -1,0 +1,58 @@
+// Общее для всех страниц: ожидание ИИ, вопрос перед удалением, прокрутка, кнопки отметки и таймер.
+
+// Форма с data-confirm сначала спрашивает, форма с data-wait показывает «ИИ думает»
+document.addEventListener('submit', event => {
+  const form = event.target;
+  if (form.dataset.confirm && !confirm(form.dataset.confirm)) return event.preventDefault();
+  if (form.dataset.wait) {
+    const cover = document.createElement('div');
+    cover.className = 'cover';
+    cover.innerHTML = '<div><i></i><p></p></div>';
+    cover.querySelector('p').textContent = form.dataset.wait;
+    document.body.append(cover);
+  }
+  sessionStorage.setItem('scroll', JSON.stringify([location.pathname, scrollY]));
+});
+addEventListener('pageshow', () => document.querySelectorAll('.cover').forEach(x => x.remove()));   // вернулись кнопкой «назад»
+
+// После нажатия кнопки страница открывается заново: возвращаем её на то же место
+const saved = JSON.parse(sessionStorage.getItem('scroll') || 'null');
+sessionStorage.removeItem('scroll');
+if (saved && saved[0] === location.pathname) scrollTo(0, saved[1]);
+
+// Видно имя выбранного файла
+document.querySelectorAll('input[type=file]').forEach(input => input.onchange = () => {
+  input.previousElementSibling.textContent = input.files[0] ? input.files[0].name : 'Файл не выбран';
+});
+
+// Отметка и оценка: нажали - загорелась, нажали ещё раз - погасла. Оценка появляется после отметки
+function choose(form, name, value) {
+  form.elements[name].value = value;
+  form.querySelectorAll(`[data-choice=${name}] button`).forEach(b => b.classList.toggle('on', b.dataset.value === String(value)));
+  if (name === 'mark') {
+    const grades = form.querySelector('[data-choice=grade]');   // оценок может не быть: учитель их выключил
+    if (grades) grades.hidden = !value;
+    form.querySelectorAll('[data-needs-mark]').forEach(b => b.disabled = !value);
+    form.dispatchEvent(new Event('marked'));
+  }
+}
+document.querySelectorAll('[data-choice] button').forEach(button => button.onclick = () => {
+  const form = button.closest('form'), name = button.parentElement.dataset.choice;
+  choose(form, name, form.elements[name].value === button.dataset.value ? (name === 'grade' ? 0 : '') : button.dataset.value);
+});
+document.querySelectorAll('form.marked').forEach(form => choose(form, 'grade', form.elements.grade.value));
+
+// Таймер круга: сервер сказал, сколько секунд осталось, дальше считаем сами
+function startTimers() {
+  document.querySelectorAll('[data-timer]').forEach(el => {
+    const end = Date.now() + el.dataset.timer * 1000;
+    const tick = () => {
+      const left = 'stop' in el.dataset ? Number(el.dataset.timer) : Math.max(0, Math.round((end - Date.now()) / 1000));
+      el.textContent = left ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : 'время вышло';
+      el.classList.toggle('over', !left);
+    };
+    tick();
+    setInterval(() => el.isConnected && tick(), 1000);
+  });
+}
+startTimers();

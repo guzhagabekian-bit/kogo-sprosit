@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/classes/' ~ c.id ~ ('?tab=control' if s.kind == 'control' else '')) }}{% endblock %}
+{% block title %}Задания{% endblock %}
+{% block main %}
+{% macro card(link) %}
+{% set t = link.task %}
+<article class="task {{ 'draft' if not link.taken }}">
+  <div>{{ p.chips(t) }}</div>
+  <p>{{ t.text }}</p>
+  {% if t.answer %}<p class="muted">Ответ: {{ t.answer }}</p>{% endif %}
+  <div class="acts">
+    {% if not link.taken %}<form method="post" action="/surveys/{{ s.id }}/links/{{ link.id }}/take"><input type="hidden" name="step" value="{{ step }}"><button class="take">Беру</button></form>{% endif %}
+    <a href="/surveys/{{ s.id }}/task/{{ link.id }}?step={{ step }}">Изменить</a>
+    <form method="post" action="/surveys/{{ s.id }}/links/{{ link.id }}/drop"><input type="hidden" name="step" value="{{ step }}"><button class="del">Убрать</button></form>
+  </div>
+</article>
+{% endmacro %}
+{% if steps %}<p class="step">Урок {{ step + 1 }} из {{ steps|length }}</p>{% endif %}
+<h2 class="ask">{{ topic }}</h2>
+{{ p.error(error) }}
+{% if steps and step == 0 and not links %}
+<form method="post" action="/surveys/{{ s.id }}/smart" data-wait="ИИ набирает задания по всем урокам"><button class="btn prepare">Набрать за меня по всем урокам</button></form>
+{% endif %}
+{% if s.kind == 'stations' %}
+  {% for name, places in (('С учителем', ('seat', 'board')), ('Самостоятельно', ('paper',)), ('В группе', ('group',))) %}
+  <details class="fold" {{ 'open' if loop.first and loop.length == 0 }}><summary>Станция «{{ name }}»</summary>
+    {% for link in links if link.task.place in places %}{{ card(link) }}{% else %}<p class="empty">Заданий нет</p>{% endfor %}
+    <a class="link" href="/surveys/{{ s.id }}/task?place={{ places[0] }}">+ Своё задание</a>
+  </details>
+  {% endfor %}
+{% else %}
+  {% for link in links %}{{ card(link) }}{% endfor %}
+{% endif %}
+{% if links|rejectattr('taken')|list %}<form method="post" action="/surveys/{{ s.id }}/take-all"><input type="hidden" name="step" value="{{ step }}"><button class="btn plain">Взять все</button></form>{% endif %}
+<form method="post" action="/surveys/{{ s.id }}/generate" data-wait="ИИ придумывает задания"><input type="hidden" name="step" value="{{ step }}"><button class="btn soft">{{ 'Придумать ещё задания' if links else 'Придумать задания' }}</button></form>
+{% if s.kind != 'stations' %}<div class="pair"><a class="link" href="/surveys/{{ s.id }}/task?step={{ step }}">+ Своё задание</a>{% if s.kind == 'lesson' %}<a class="link" href="/surveys/{{ s.id }}/past">+ Из прошлых уроков</a>{% endif %}</div>{% endif %}
+<div class="dock">
+{% if steps and step + 1 < steps|length %}<a class="btn {{ 'prepare' if links else 'plain' }}" href="?step={{ step + 1 }}">Следующий урок</a>
+{% if s.tasks %}<a class="link" href="/classes/{{ c.id }}?tab=control">Готово</a>{% endif %}
+{% elif s.kind == 'stations' %}<a class="btn prepare" href="/surveys/{{ s.id }}/groups">Дальше: группы</a>
+{% elif s.tasks %}<a class="btn prepare" href="/classes/{{ c.id }}{{ '?tab=control' if s.kind == 'control' }}">Готово</a>{% endif %}
+</div>
+{% if s.tasks %}<p class="center muted">Скачать задания: <a href="/surveys/{{ s.id }}/export.pdf">PDF</a> или <a href="/surveys/{{ s.id }}/export.docx">Word</a></p>{% endif %}
+<form method="post" action="/surveys/{{ s.id }}/delete" data-confirm="Удалить этот опрос?" class="center"><button class="quiet">Удалить опрос</button></form>
+{% endblock %}

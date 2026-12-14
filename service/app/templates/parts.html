@@ -1,0 +1,19 @@
+{# Кусочки, которые повторяются на разных страницах #}
+{% macro back(url) %}<a class="back" href="{{ url }}" aria-label="Назад">‹</a>{% endmacro %}
+
+{% macro chips(t) %}<span class="chip l{{ t.level }}">{{ LEVELS[t.level] }}</span><span class="chip">{{ PLACES[t.place] }}</span>{% endmacro %}
+
+{% macro error(text) %}{% if text %}<p class="error">{{ text }}</p>{% endif %}{% endmacro %}
+
+{% macro dot(mark) %}<span class="dot {{ mark }}" title="{{ MARKS[mark] }}">{{ {'ok':'✓','part':'≈','no':'✕'}[mark] }}</span>{% endmacro %}
+
+{# три кнопки отметки и оценка под ними; нажатия обрабатывает app.js #}
+{% macro marks(grade=0) %}
+<div class="marks" data-choice="mark">
+  {% for key in ('no', 'part', 'ok') %}<button type="button" class="{{ key }}" data-value="{{ key }}"><b>{{ {'ok':'✓','part':'≈','no':'✕'}[key] }}</b>{{ MARKS[key] }}</button>{% endfor %}
+</div>
+{% if s.state.get('grades') %}<div class="grades" data-choice="grade" hidden>
+  <span>Оценка</span>{% for n in (5, 4, 3, 2) %}<button type="button" data-value="{{ n }}">{{ n }}</button>{% endfor %}
+</div>{% endif %}
+<input type="hidden" name="mark" value=""><input type="hidden" name="grade" value="{{ grade }}">
+{% endmacro %}

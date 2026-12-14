@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ APP_NAME }}</title><link rel="stylesheet" href="/static/style.css?v={{ VERSION }}"></head>
+<body class="wall">
+<div id="wall">
+{% if not going %}<h1 class="wait">{{ s.title }}</h1>
+{% elif s.kind == 'stations' %}
+<div class="wall-top"><h1>{{ s.title }}</h1><b>Круг {{ round + 1 }} из 3</b><strong data-timer="{{ seconds if seconds is not none else total }}" {{ 'data-stop' if seconds is none }}></strong></div>
+<div class="wall-cols">
+{% for name, number, students in columns %}<section><h2>{{ name }}</h2><span class="tag">Группа {{ number }}</span><p class="who">{% for x in students %}<span>{{ x.short }}</span>{% endfor %}</p>
+{% if loop.index0 == 1 %}<ol>{% for t in paper %}<li>{{ t.text }}</li>{% endfor %}</ol>{% elif loop.index0 == 2 %}{% for t in group %}<p>{{ t.text }}</p>{% endfor %}{% endif %}</section>{% endfor %}
+</div>
+{% elif task %}<h2>{{ student.short if student }}</h2><h1 class="wait">{{ task.text }}</h1>
+{% else %}<h1 class="wait">{{ s.title }}</h1>{% endif %}
+</div>
+<button id="full" class="quiet">На весь экран</button>
+<script src="/static/app.js?v={{ VERSION }}"></script><script src="/static/screen.js?v={{ VERSION }}"></script>
+</body></html>

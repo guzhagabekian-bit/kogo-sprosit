@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/classes/' ~ c.id ~ '/students') }}{% endblock %}{% block title %}{{ student.short }}{% endblock %}
+{% block main %}
+<h2 class="ask">{{ student.full }}</h2>
+<div class="nums">{% for name, pair in levels.items() %}<div><b>{{ pair[0] }} из {{ pair[1] }}</b><span>{{ name }}</span></div>{% endfor %}</div>
+<div class="list">
+{% for a in answers %}<div class="row">{{ p.dot(a.mark) }}<span>{{ a.task.text if a.task else 'Задание учителя' }}<small>{{ a.task.topic if a.task }}{% if a.survey.date %} · {{ days_ago(a.survey.date) }}{% endif %}</small></span></div>
+{% else %}<p class="empty">Ещё не отвечал</p>{% endfor %}
+</div>
+{% endblock %}

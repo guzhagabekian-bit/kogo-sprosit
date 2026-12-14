@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/classes/' ~ c.id ~ '?tab=control') }}{% endblock %}{% block title %}Статистика класса{% endblock %}
+{% block main %}
+<section class="box"><h2>Что повторить перед контрольной</h2>
+{% for title, n in repeat %}<div class="lesson"><b>{{ title }}</b>
+  <i>{% for mark in ('ok', 'part', 'no') if n[mark] %}<u class="{{ mark }}" style="flex:{{ n[mark] }}"></u>{% endfor %}</i>
+  <p><span class="ok"><b>{{ n.ok }}</b> справились</span><span class="part"><b>{{ n.part }}</b> частично</span><span class="no"><b>{{ n.no }}</b> не справились</span></p></div>
+{% else %}<p class="empty">Пока повторять нечего</p>{% endfor %}
+</section>
+<section class="box"><h2>Кто когда отвечал</h2>
+<div class="scroll"><table><tr><th></th>{% for s in surveys %}<th>{{ s.date.day }}.{{ '%02d' % s.date.month }}</th>{% endfor %}</tr>
+{% for x in c.students %}<tr><td>{{ x.short }}</td>{% for s in surveys %}<td>{% set m = cells.get((x.id, s.id)) %}{% if m %}{{ p.dot(m) }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</table></div>
+</section>
+<p class="center muted">Скачать отчёт: <a href="/classes/{{ c.id }}/report.pdf">PDF</a> или <a href="/classes/{{ c.id }}/report.docx">Word</a></p>
+{% endblock %}

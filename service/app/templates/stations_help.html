@@ -1,0 +1,43 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/classes/' ~ c.id) }}{% endblock %}{% block title %}Как проходит урок{% endblock %}
+{% macro people(n) %}{# четыре ученика одной группы #}
+{% for dx, dy in ((-17, -17), (17, -17), (-17, 17), (17, 17)) %}<circle cx="{{ dx }}" cy="{{ dy }}" r="14" class="g{{ n }}"/><text x="{{ dx }}" y="{{ dy + 5 }}" class="num">{{ n }}</text>{% endfor %}
+{% endmacro %}
+{% macro table(x, y, name) %}<rect x="{{ x }}" y="{{ y }}" width="150" height="96" rx="18" class="desk"/><text x="{{ x + 75 }}" y="{{ y - 9 }}">{{ name }}</text>{% endmacro %}
+{% block main %}
+<section class="box about">
+  <p><b>Что это за метод.</b> «Ротация станций» - модель смешанного обучения. Класс делится на группы, и группы по очереди проходят несколько станций. Станция - это вид работы на уроке.</p>
+  <p><b>Три станции</b></p>
+  <ul>
+    <li>«С учителем»: учитель опрашивает группу и отмечает ответы в сервисе.</li>
+    <li>«Самостоятельно»: каждый ученик письменно решает задания в тетради.</li>
+    <li>«В группе»: ученики вместе решают задание и обсуждают ответ.</li>
+  </ul>
+  <p><b>Как идёт урок.</b> Урок состоит из трёх кругов по {{ minutes }} минут. После каждого круга группы переходят на следующую станцию. За урок каждая группа проходит все три станции, а учитель успевает опросить весь класс.</p>
+  <p><b>Когда подходит.</b> Для повторения пройденного и подготовки к контрольной. Новую тему лучше объяснять всему классу.</p>
+</section>
+<svg viewBox="0 0 360 340" class="room">
+  {{ table(105, 24, 'С учителем') }}
+  {{ table(12, 220, 'Самостоятельно') }}
+  {{ table(198, 220, 'В группе') }}
+  <g class="teacher"><circle cx="300" cy="52" r="13"/><path d="M280 94q0-24 20-24t20 24z"/><text x="300" y="112" class="small">учитель</text></g>
+  {% for n in (1, 2, 3) %}<g class="team" data-team="{{ n - 1 }}">{{ people(n) }}</g>{% endfor %}
+</svg>
+<p class="lead center" id="say"></p>
+<div class="dock"><a class="btn prepare" href="/classes/{{ c.id }}/prepare/stations">Подготовить урок</a></div>
+{% endblock %}
+{% block script %}<script>
+// Группы сами переезжают от стола к столу: круг 1, круг 2, круг 3 и сначала
+const tables = [[180, 72], [87, 268], [273, 268]];   // С учителем, Самостоятельно, В группе
+const texts = [1, 2, 3].map(n => `Круг ${n} из 3. С учителем работает группа ${n}`);
+let round = 0;
+function draw() {
+  document.querySelectorAll('.team').forEach(g => {
+    const [x, y] = tables[(Number(g.dataset.team) - round + 3) % 3];
+    g.style.transform = `translate(${x}px, ${y}px)`;
+  });
+  document.getElementById('say').textContent = texts[round];
+}
+draw();
+setInterval(() => { round = (round + 1) % 3; draw(); }, 3500);
+</script>{% endblock %}

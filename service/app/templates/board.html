@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/surveys/' ~ s.id ~ '/card') }}{% endblock %}{% block title %}У доски{% endblock %}
+{% block main %}
+<form method="post" class="pupil marked">
+  <input type="hidden" name="ending" value="{{ ending }}">
+  <h2>{{ place.student.last }}<small>{{ place.student.first }} {{ place.student.middle }}</small></h2>
+  <p class="question">{{ place.task.text if place.task else 'Дайте своё задание' }}</p>
+  {% if place.task and place.task.answer %}<div class="answer"><small>Верный ответ</small><span>{{ place.task.answer }}</span></div>{% endif %}
+  {{ p.marks(grade) }}
+  <button class="btn" name="action" value="done" data-needs-mark disabled>Готово</button>
+  <button class="btn plain" name="action" value="more" data-needs-mark disabled>Ещё одно задание у доски</button>
+  <button class="quiet center" name="action" value="back">Вернуть на место без отметки</button>
+</form>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block back %}{{ p.back('/surveys/' ~ s.id ~ '/tasks') }}{% endblock %}{% block title %}Из прошлых уроков{% endblock %}
+{% block main %}
+<form method="post" class="stack">
+{% for lesson in lessons %}
+<details class="fold"><summary>{{ lesson.title }}</summary>
+  {% for t in lesson.tasks if t.id not in here %}<label class="row check"><input type="checkbox" name="task" value="{{ t.id }}"><span>{{ p.chips(t) }}<br>{{ t.text }}</span></label>{% endfor %}
+</details>
+{% else %}<p class="empty">Пока нет проведённых уроков</p>{% endfor %}
+<div class="dock"><button class="btn prepare">Добавить отмеченные</button></div>
+</form>
+{% endblock %}
