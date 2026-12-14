@@ -466,14 +466,17 @@ class Scenario(unittest.TestCase):
         self.assertIn("'Время вышло'", Path("app/static/app.js").read_text(encoding="utf-8"))
         self.assertIn(".time-over .round-no { display:none; }", Path("app/static/style.css").read_text(encoding="utf-8"))
 
-    def test_stations_help_says_what_each_table_does(self):
-        """Первый шаг ротации говорит, что делают за каждым столом, а не пересказывает картинку."""
+    def test_stations_help_is_step_by_step(self):
+        """Первый шаг ротации говорит по шагам, что делает учитель: печатает, раздаёт, опрашивает, меняет столы."""
         page = self.t.get(f"/classes/{self.t.class_id}/stations/help").text
-        for line in ("«С учителем»: читаете задание всей группе, отвечает один ученик.",
-                     "«Самостоятельно»: ученики решают с листа в тетради.",
-                     "«В группе»: втроём решают одну задачу.",
-                     "Когда круг заканчивается, группы меняются столами. За урок вы опросите весь класс."):
-            self.assertIn(line, page)
+        steps = ["<b>Печатаете</b> листы одной кнопкой: задания для двух столов, список групп и ответы.",
+                 "<b>Раздаёте</b>: задания на столы «Самостоятельно» и «В группе», список групп на доску.",
+                 "<b>Опрашиваете</b> группу за своим столом, как в обычном опросе.",
+                 "<b>Меняете столы</b>, когда круг закончился. За три круга опросите весь класс."]
+        for step in steps:
+            self.assertIn(step, page)
+        self.assertEqual(sorted(steps, key=page.index), steps)             # шаги идут по порядку урока
+        self.assertIn('<ol class="say">', page)
 
     def test_ready_stations_lesson_reminds_to_print(self):
         """В день урока листы можно распечатать прямо с карточки урока. У обычного опроса такой ссылки нет."""
@@ -490,7 +493,11 @@ class Scenario(unittest.TestCase):
     def test_guide_opens_from_the_service(self):
         """Методичка открывается из первого шага ротации и читается на телефоне. В ней те же слова, что на экранах."""
         t = self.t
-        self.assertIn('href="/static/metodichka.html">Методичка</a>', t.get(f"/classes/{t.class_id}/stations/help").text)
+        help_page = t.get(f"/classes/{t.class_id}/stations/help").text
+        self.assertIn('href="/static/metodichka.html">Методичка</a>', help_page.split("</header>")[0])   # в шапке: видно сразу
+        number = t.prepared(kind="stations")
+        t.post(f"/surveys/{number}/stations/start")
+        self.assertIn('href="/static/metodichka.html">Методичка</a>', t.get(f"/surveys/{number}/round").text.split("</header>")[0])
         guide = t.get("/static/metodichka.html")
         self.assertEqual(guide.status_code, 200)
         self.assertIn('name="viewport"', guide.text)

@@ -20,6 +20,7 @@ small { display:block; font-size:13px; font-weight:400; color:var(--muted); }
 .bar .mini { font-size:14px; font-weight:600; }
 .bar form { flex:none; }
 .end { background:var(--ink); color:#fff; font-weight:700; font-size:14px; padding:10px 14px; border-radius:12px; }
+.bar .guide { color:var(--start); font-weight:600; font-size:15px; padding:10px 4px; white-space:nowrap; }
 .over { color:var(--no); }
 .time-over .round-no { display:none; }
 .time-over .bar .end { background:var(--start); }

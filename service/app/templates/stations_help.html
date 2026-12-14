@@ -1,18 +1,18 @@
 {% extends "base.html" %}{% import "parts.html" as p with context %}
 {% block back %}{{ p.back('/classes/' ~ c.id) }}{% endblock %}{% block title %}Ротация станций{% endblock %}
+{% block action %}<a class="guide" href="/static/metodichka.html">Методичка</a>{% endblock %}
 {% block main %}
 <h2 class="ask">Как проходит урок</h2>
 {{ p.room(0) }}
-<ul class="say">
-  <li>«С учителем»: читаете задание всей группе, отвечает один ученик.</li>
-  <li>«Самостоятельно»: ученики решают с листа в тетради.</li>
-  <li>«В группе»: втроём решают одну задачу.</li>
-  <li>Когда круг заканчивается, группы меняются столами. За урок вы опросите весь класс.</li>
-</ul>
+<ol class="say">
+  <li><b>Печатаете</b> листы одной кнопкой: задания для двух столов, список групп и ответы.</li>
+  <li><b>Раздаёте</b>: задания на столы «Самостоятельно» и «В группе», список групп на доску.</li>
+  <li><b>Опрашиваете</b> группу за своим столом, как в обычном опросе.</li>
+  <li><b>Меняете столы</b>, когда круг закончился. За три круга опросите весь класс.</li>
+</ol>
 <form method="post" class="stack">
   <label class="mins">Длина круга, минут<input type="number" name="minutes" min="3" max="20" value="{{ minutes }}" required></label>
   <p class="center muted">Подходит для повторения. Новую тему лучше объяснять всему классу.</p>
-  <a class="link" href="/static/metodichka.html">Методичка</a>
   <div class="dock"><button class="btn prepare">Дальше</button></div>
 </form>
 {% endblock %}
