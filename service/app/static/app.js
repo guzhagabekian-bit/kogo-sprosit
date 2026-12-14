@@ -18,7 +18,7 @@ addEventListener('pageshow', () => document.querySelectorAll('.cover').forEach(x
 // После нажатия кнопки страница открывается заново: возвращаем её на то же место
 const saved = JSON.parse(sessionStorage.getItem('scroll') || 'null');
 sessionStorage.removeItem('scroll');
-if (saved && saved[0] === location.pathname) scrollTo(0, saved[1]);
+if (saved && saved[0] === location.pathname && !document.querySelector('.error')) scrollTo(0, saved[1]);   // ошибка написана вверху: её должно быть видно
 
 // Видно имя выбранного файла. Слишком большой файл не отправляем: хостинг его не пропустит
 document.querySelectorAll('input[type=file]').forEach(input => input.onchange = () => {
