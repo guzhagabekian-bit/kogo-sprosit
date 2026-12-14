@@ -82,7 +82,6 @@ def task_lines(survey):
     for i, t in enumerate(survey.tasks, 1):
         lines += [("h2", f"Задание {i}. {rules.LEVELS[t.level].capitalize()}, {rules.PLACES[t.place]}"), ("p", t.text)]
         lines += [("small", "Ответ: " + t.answer)] if t.answer else []
-        lines += [("small", "Типичная ошибка: " + t.typical_error)] if t.typical_error else []
     return lines
 
 

@@ -11,7 +11,7 @@ def attempt(name, **extra):
     print(f"\n{name}:")
     try:
         for task in ai.generate("математика", "5Б", ["Умножение дробей"], [(1, 1, "seat"), (1, 2, "board"), (1, 3, "seat")], **extra):
-            print(f"  [{task['level']}, {task['place']}] {task['text']}\n     ответ: {task['answer']}\n     типичная ошибка: {task['typical_error']}")
+            print(f"  [{task['level']}, {task['place']}] {task['text']}\n     ответ: {task['answer']}")
     except ai.AiError as error:
         print("  Не получилось.", error)
 

@@ -20,9 +20,11 @@ const saved = JSON.parse(sessionStorage.getItem('scroll') || 'null');
 sessionStorage.removeItem('scroll');
 if (saved && saved[0] === location.pathname) scrollTo(0, saved[1]);
 
-// Видно имя выбранного файла
+// Видно имя выбранного файла. Слишком большой файл не отправляем: хостинг его не пропустит
 document.querySelectorAll('input[type=file]').forEach(input => input.onchange = () => {
-  input.previousElementSibling.textContent = input.files[0] ? input.files[0].name : 'Файл не выбран';
+  const file = input.files[0], big = file && file.size > 10 * 1024 * 1024;
+  if (big) input.value = '';
+  input.previousElementSibling.textContent = big ? 'Файл больше 10 МБ. Выберите файл поменьше' : file ? file.name : 'Файл не выбран';
 });
 
 // Отметка и оценка: нажали - загорелась, нажали ещё раз - погасла. Оценка появляется после отметки

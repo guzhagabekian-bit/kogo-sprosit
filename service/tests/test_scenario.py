@@ -2,6 +2,7 @@
 import io
 import re
 import unittest
+from unittest import mock
 
 from docx import Document
 from fastapi.testclient import TestClient
@@ -9,7 +10,7 @@ from pptx import Presentation
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import config, export
+from app import ai, config, export
 from app.db import AiCall, Answer, Grade, SchoolClass, Survey, Task, engine
 from app.main import app
 from app.pages.reports import to_repeat
@@ -182,27 +183,62 @@ class Scenario(unittest.TestCase):
         self.assertEqual(in_db(select(Task).where(Task.id == task_id))[0].text, before)
 
     def test_control_by_lessons(self):
+        """Один экран: уроки и образец. Дальше задания с уроков с отметкой, новые - по кнопке в уроке."""
         t = self.t
-        page = t.get(f"/classes/{t.class_id}/control/lessons").text
+        page = t.get(f"/classes/{t.class_id}/control").text
+        self.assertIn("checked", page)                                   # слабые уроки отмечены сами
         titles = re.findall(r'name="lesson" value="([^"]+)"', page)[:2]
-        t.post(f"/classes/{t.class_id}/control/lessons", lesson=titles)
+        calls = len(in_db(select(AiCall)))
+        t.post(f"/classes/{t.class_id}/control", lesson=titles)
         number = t.survey_id()
-        self.assertIn("Урок 1 из 2", t.page.text)
-        t.post(f"/surveys/{number}/generate", step=1)
-        self.assertIn("Урок 2 из 2", t.page.text)
-        t.post(f"/surveys/{number}/smart")
-        t.post(f"/surveys/{number}/generate", step=1)                  # после «Набрать за меня» ИИ по-прежнему знает урок
-        self.assertEqual(in_db(select(Task).where(Task.topic == "Опрос по пройденным урокам")), [])
-        self.assertEqual({x.topic for x in in_db(select(Task).where(Task.text.like("Учебное%"), Task.topic.in_(titles)))}, set(titles))
+        self.assertEqual(len(in_db(select(AiCall))), calls)               # ИИ сам ничего не придумывает
+        self.assertIn("↺ было на уроке", t.page.text)
+        self.assertNotIn("Урок 1 из", t.page.text)
+        for title in titles:
+            self.assertIn(title, t.page.text)
+        with mock.patch.object(ai, "generate", wraps=ai.generate) as asked:
+            t.post(f"/surveys/{number}/generate", step=1)
+        self.assertEqual(asked.call_args.args[2], [titles[1]])           # запрос только по одному уроку
+        made = in_db(select(Task).where(Task.text.like("Учебное%"), Task.class_id == t.class_id))
+        self.assertEqual({x.topic for x in made}, {titles[1]})
+        t.post(f"/surveys/{number}/take-all")
+        t.post(f"/surveys/{number}/ready")
+        self.assertIn("Начать опрос", t.get(f"/classes/{t.class_id}?tab=control").text)
         t.post(f"/surveys/{number}/start")
         self.assertIsNotNone(t.card(number))
 
     def test_control_by_sample(self):
         t = self.t
-        t.page = t.http.post(f"/classes/{t.class_id}/prepare/sample")
-        self.assertIn("Приложите образец", t.page.text)
-        t.page = t.http.post(f"/classes/{t.class_id}/prepare/sample", files={"upload": ("k.txt", "1) Сложите 1/2 и 1/3".encode())})
+        t.post(f"/classes/{t.class_id}/control")
+        self.assertIn("Отметьте урок или приложите образец", t.page.text)
+        t.page = t.http.post(f"/classes/{t.class_id}/control", files={"upload": ("k.txt", "1) Сложите 1/2 и 1/3".encode())})
+        number = t.survey_id()
+        self.assertIn("Образец контрольной", t.page.text)
+        with mock.patch.object(ai, "generate", wraps=ai.generate) as asked:
+            t.post(f"/surveys/{number}/generate", step=0)
+        self.assertTrue(asked.call_args.kwargs["like_sample"])
+        self.assertIn("Сложите 1/2 и 1/3", asked.call_args.kwargs["sample"])
         self.assertIn("Учебное задание", t.page.text)
+
+    def test_control_prompt_has_lesson_sample_and_mistakes(self):
+        text = ai.build_prompt("математика", "5Б", ["Смешанные числа"], [(1, 2, "seat")], like_sample=True,
+                               sample="1) 2 1/3 + 1 3/4", failed=["Вычислите 2 1/3 + 1 3/4."])
+        self.assertIn("Урок: Смешанные числа.", text)
+        self.assertIn("<образец>", text)
+        self.assertIn("класс ошибался", text)
+        self.assertNotIn("typical_error", text)
+
+    def test_draft_until_ready(self):
+        """Опрос готов только после «Готово». До этого он черновик на экране класса."""
+        t = self.t
+        number = t.prepared(title="Деление дробей")
+        page = t.get(f"/classes/{t.class_id}").text
+        self.assertIn("Черновик", page)
+        self.assertNotIn(f"/surveys/{number}/start", page)
+        t.post(f"/surveys/{number}/ready")
+        page = t.get(f"/classes/{t.class_id}").text
+        self.assertNotIn("Черновик", page)
+        self.assertIn(f"/surveys/{number}/start", page)
 
     def test_four_file_formats(self):
         for name, data in sample_files().items():
@@ -285,7 +321,8 @@ class Scenario(unittest.TestCase):
         old, config.AI_FAKE, config.GIGACHAT_KEY = config.AI_FAKE, False, ""
         try:
             self.t.post(f"/classes/{self.t.class_id}/prepare/lesson", title="Умножение дробей")
-            self.assertIn("ИИ ещё не подключён", self.t.page.text)
+            self.assertIn("ИИ сейчас недоступен", self.t.page.text)
+            self.assertNotIn(".env", self.t.page.text)        # учителю не говорим про файлы сервера
             number = self.t.survey_id()
             self.t.post(f"/surveys/{number}/task", text="Своё", answer="1", place="seat", level=1)
             self.t.post(f"/surveys/{number}/start")
@@ -301,6 +338,51 @@ class Scenario(unittest.TestCase):
         t.post(f"/classes/{t.class_id}/remove/{student}")
         self.assertEqual(in_db(select(Answer).where(Answer.student_id == student)), [])
         self.assertNotEqual(t.card(number), student)
+
+    def test_failed_ai_keeps_survey_and_limit(self):
+        """ИИ не ответил: опрос виден на экране класса, а запрос не списан из лимита."""
+        t = self.t
+        old, config.AI_FAKE, config.GIGACHAT_KEY = config.AI_FAKE, False, ""
+        try:
+            calls = len(in_db(select(AiCall)))
+            t.post(f"/classes/{t.class_id}/prepare/lesson", title="Сложение дробей")
+            self.assertEqual(len(in_db(select(AiCall))), calls)
+        finally:
+            config.AI_FAKE = old
+        number = t.survey_id()
+        page = t.get(f"/classes/{t.class_id}").text
+        self.assertIn("Сложение дробей", page)
+        self.assertIn("Черновик", page)
+        self.assertIn(f'href="/surveys/{number}/tasks">Продолжить подготовку', page)
+
+    def test_offered_tasks_not_lost(self):
+        """ИИ предложил задания, учитель ушёл, не взяв их: опрос остаётся на экране класса."""
+        t = self.t
+        t.post(f"/classes/{t.class_id}/prepare/lesson", title="Деление дробей")
+        self.assertIn("Деление дробей", t.get(f"/classes/{t.class_id}").text)
+
+    def test_stations_first_station_open(self):
+        t = self.t
+        t.post(f"/classes/{t.class_id}/prepare/stations", title="Дроби")
+        self.assertEqual(t.page.text.count('<details class="fold" open'), 1)
+
+    def test_big_file_refused(self):
+        t = self.t
+        big = b"a" * (10 * 1024 * 1024 + 1)
+        t.page = t.http.post(f"/classes/{t.class_id}/prepare/lesson", data={"title": "Урок"}, files={"upload": ("big.txt", big)})
+        self.assertIn("Файл больше 10 МБ", t.page.text)
+
+    def test_stations_pick_only_current_group(self):
+        t = self.t
+        number = t.prepared(kind="stations")
+        t.post(f"/surveys/{number}/stations/start")
+        t.post(f"/surveys/{number}/round/start")
+        survey = in_db(select(Survey).where(Survey.id == number))[0]
+        current = survey.state["groups"][survey.state["round"] % 3]
+        stranger = next(x for g in survey.state["groups"] for x in g if x not in current)
+        t.post(f"/surveys/{number}/pick", student=stranger)
+        survey = in_db(select(Survey).where(Survey.id == number))[0]
+        self.assertNotIn(stranger, survey.state["queue"])
 
     def test_every_page_and_file_opens(self):
         t, c = self.t, self.t.class_id

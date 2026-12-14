@@ -93,7 +93,7 @@ class Task(Base):
     topic: Mapped[str]                                      # по какому уроку
     text: Mapped[str] = mapped_column(Text)
     answer: Mapped[str] = mapped_column(Text, default="")
-    typical_error: Mapped[str] = mapped_column(Text, default="")   # на экране не показываем, только в выгрузке
+    typical_error: Mapped[str] = mapped_column(Text, default="")   # больше не используется: поле осталось, чтобы не менять базу
     level: Mapped[int] = mapped_column(default=2)
     place: Mapped[str] = mapped_column(default="seat")
     versions: Mapped[list["TaskVersion"]] = relationship(order_by="TaskVersion.id.desc()", cascade="all, delete-orphan")

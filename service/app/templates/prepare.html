@@ -1,11 +1,11 @@
 {% extends "base.html" %}{% import "parts.html" as p with context %}
-{% block back %}{{ p.back('/classes/' ~ c.id ~ ('/control' if kind == 'sample' else '')) }}{% endblock %}
-{% block title %}{{ {'lesson':'Опрос по уроку','stations':'Ротация станций','sample':'Образец контрольной'}[kind] }}{% endblock %}
+{% block back %}{{ p.back('/classes/' ~ c.id) }}{% endblock %}
+{% block title %}{{ {'lesson':'Опрос по уроку','stations':'Ротация станций'}[kind] }}{% endblock %}
 {% block main %}
 <form method="post" enctype="multipart/form-data" class="stack" data-wait="ИИ придумывает задания">
   {{ p.error(error) }}
-  {% if kind != 'sample' %}<label>Тема урока<input name="title" value="{{ title or '' }}" placeholder="Умножение дробей" required></label>{% endif %}
-  <label class="file"><span>{{ 'Приложить образец: фото или файл' if kind == 'sample' else 'Приложить фото страницы или файл, если есть' }}</span><input type="file" name="upload" accept=".txt,.pdf,.docx,.pptx,.jpg,.jpeg,.png" {{ 'required' if kind == 'sample' }}></label>
+  <label>Тема урока<input name="title" value="{{ title or '' }}" placeholder="Умножение дробей" required></label>
+  <label class="file"><span>Приложить фото страницы или файл, если есть</span><input type="file" name="upload" accept=".txt,.pdf,.docx,.pptx,.jpg,.jpeg,.png"></label>
   {% if left is defined and left <= 5 %}<p class="center muted">{{ 'На сегодня запросы к ИИ закончились. Задания можно добавить самому.' if left == 0 else 'Запросов к ИИ на сегодня осталось: ' ~ left }}</p>{% endif %}
   <button class="btn prepare">Придумать задания</button>
 </form>

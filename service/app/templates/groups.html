@@ -9,5 +9,5 @@
 </div></section>
 {% endfor %}
 <p class="center"><a class="quiet" href="/surveys/{{ s.id }}/stations.pdf">Распечатать задания станций</a></p>
-<div class="dock"><a class="btn prepare" href="/classes/{{ c.id }}">Готово</a></div>
+<div class="dock"><form method="post" action="/surveys/{{ s.id }}/ready"><button class="btn prepare">Готово</button></form></div>
 {% endblock %}

@@ -3,7 +3,7 @@ import os
 import secrets
 from pathlib import Path
 
-APP_NAME = "Умный опрос"          # название сервиса меняется только здесь
+APP_NAME = "Кого спросить"          # название сервиса меняется только здесь
 
 ROOT = Path(__file__).resolve().parent.parent
 

@@ -6,7 +6,7 @@ from pptx import Presentation
 from pypdf import PdfReader
 
 IMAGES = (".jpg", ".jpeg", ".png")
-MAX_SIZE = 15 * 1024 * 1024          # 15 МБ: такой предел у GigaChat для фото
+MAX_SIZE = 10 * 1024 * 1024          # 10 МБ: файл больше этого хостинг не пропускает
 MAX_TEXT = 12000                     # больше текста в один запрос не отправляем
 
 

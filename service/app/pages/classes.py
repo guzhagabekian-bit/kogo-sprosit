@@ -4,6 +4,7 @@ from sqlalchemy import delete, select
 
 from ..common import current_teacher, go, own_class, page
 from ..db import Answer, AtBoard, Grade, SchoolClass, Student, get_db
+from .prepare import SAMPLE_TITLE
 
 router = APIRouter()
 
@@ -83,11 +84,12 @@ def class_page(request: Request, tab: str = "lesson", school_class=Depends(own_c
         if survey.status == "check":
             survey.status = "archive"
     db.commit()
-    ready = [s for s in school_class.surveys if s.kind in kinds and s.status != "archive" and (s.tasks or s.status != "draft")]
-    return page(request, "class.html", c=school_class, tab=tab, ready=ready[::-1])
+    ready = [s for s in school_class.surveys if s.kind in kinds and s.status != "archive"]   # черновики тоже: учитель вернётся к ним
+    return page(request, "class.html", c=school_class, tab=tab, ready=ready[::-1], sample_title=SAMPLE_TITLE)
 
 
 @router.get("/classes/{class_id}/archive")
 def archive_page(request: Request, tab: str = "lesson", school_class=Depends(own_class)):
     surveys = [s for s in school_class.surveys if s.status == "archive" and (s.kind == "control") == (tab == "control")]
-    return page(request, "archive.html", c=school_class, tab=tab, surveys=sorted(surveys, key=lambda s: (s.date, s.id), reverse=True))
+    return page(request, "archive.html", c=school_class, tab=tab, surveys=sorted(surveys, key=lambda s: (s.date, s.id), reverse=True),
+                sample_title=SAMPLE_TITLE)

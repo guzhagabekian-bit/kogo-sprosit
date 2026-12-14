@@ -1,7 +1,15 @@
 {% extends "base.html" %}{% import "parts.html" as p with context %}
 {% block back %}{{ p.back('/classes/' ~ c.id ~ '?tab=control') }}{% endblock %}{% block title %}Опрос перед контрольной{% endblock %}
 {% block main %}
-<h2 class="ask">Из чего собрать опрос?</h2>
-<a class="big" href="/classes/{{ c.id }}/prepare/sample">По образцу контрольной</a>
-<a class="big" href="/classes/{{ c.id }}/control/lessons">По пройденным урокам</a>
+<form method="post" enctype="multipart/form-data" class="stack">
+  {{ p.error(error) }}
+  {% if lessons %}
+  <div><h2 class="cap">Какие уроки повторяем</h2>{% if weak %}<p class="muted">Отмечены уроки, которые класс усвоил хуже</p>{% endif %}</div>
+  <div class="list">
+  {% for s in lessons %}<label class="row check"><input type="checkbox" name="lesson" value="{{ s.title }}" {{ 'checked' if s.title in weak }}><span><b>{{ s.title }}</b><small>{{ long_date(s.date) }}</small></span></label>{% endfor %}
+  </div>
+  {% else %}<p class="empty">Проведённых уроков пока нет. Можно приложить образец контрольной.</p>{% endif %}
+  <label class="file"><span>Приложить образец контрольной, если есть</span><input type="file" name="upload" accept=".txt,.pdf,.docx,.pptx,.jpg,.jpeg,.png"></label>
+  <div class="dock"><button class="btn prepare">Дальше</button></div>
+</form>
 {% endblock %}

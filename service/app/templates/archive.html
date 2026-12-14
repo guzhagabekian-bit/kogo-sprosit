@@ -2,7 +2,7 @@
 {% block back %}{{ p.back('/classes/' ~ c.id ~ '?tab=' ~ tab) }}{% endblock %}{% block title %}Архив опросов{% endblock %}
 {% block main %}
 <div class="list">
-{% for s in surveys %}<a class="row go" href="/surveys/{{ s.id }}/summary"><span><b>{{ s.title }}</b><small>{{ long_date(s.date) }}{{ ' · Ротация станций' if s.kind == 'stations' }}</small></span></a>
+{% for s in surveys %}<a class="row go" href="/surveys/{{ s.id }}/summary"><span><b>{{ s.title }}</b><small>{{ long_date(s.date) }}{{ ' · Ротация станций' if s.kind == 'stations' }}{{ ' · ' ~ s.state['steps']|join(', ') if s.kind == 'control' and s.state.get('steps') and s.state['steps'] != [sample_title] }}</small></span></a>
 {% else %}<p class="empty">Здесь появятся проведённые опросы</p>{% endfor %}
 </div>
 {% endblock %}

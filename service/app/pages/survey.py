@@ -216,6 +216,8 @@ def pick_page(request: Request, survey=Depends(own_survey)):
 @router.post("/surveys/{survey_id}/pick")
 def pick(student: list[int] = Form([]), survey=Depends(own_survey), db=Depends(get_db)):
     own = {s.id for s in survey.school_class.students}
+    if survey.kind == "stations":                             # на станции «С учителем» сейчас только одна группа
+        own &= set(survey.state["groups"][rules.group_at(0, survey.state["round"])])
     busy = {b.student_id for b in survey.at_board}            # кто у доски, того с места не спрашиваем
     chosen = [s for s in dict.fromkeys(student) if s in own - busy]
     survey.remember(queue=chosen + [s for s in get_queue(survey) if s not in chosen])

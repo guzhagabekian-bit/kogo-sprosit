@@ -11,8 +11,8 @@ from ..config import UPLOADS
 from ..db import AiCall, Survey, SurveyTask, Task, TaskVersion, get_db
 
 router = APIRouter()
-SAMPLE_TITLE = "Опрос по образцу контрольной"
-LESSONS_TITLE = "Опрос по пройденным урокам"
+SAMPLE_TITLE = "Опрос по образцу контрольной"     # так называется раздел, если учитель дал только образец
+CONTROL_TITLE = "Перед контрольной"
 
 
 # ---------- помощники ----------
@@ -23,7 +23,7 @@ def attach_file(survey, upload):
         return
     data = upload.file.read(files.MAX_SIZE + 1)
     if len(data) > files.MAX_SIZE:
-        raise files.FileError("Файл больше 15 МБ.")
+        raise files.FileError("Файл больше 10 МБ. Выберите файл поменьше.")
     if files.is_image(upload.filename):
         survey.image = f"{survey.token}.{'png' if upload.filename.lower().endswith('png') else 'jpg'}"
         (UPLOADS / survey.image).write_bytes(data)
@@ -38,12 +38,22 @@ def ask_ai(db, teacher, survey, topics, need, taken=False):
     school_class = survey.school_class
     image = UPLOADS / survey.image if survey.image else None
     avoid = [link.task.text for link in survey.links if link.task.topic in topics]
-    db.add(AiCall(teacher_id=teacher.id))
-    db.commit()                                              # запрос считаем, даже если ИИ ответит ошибкой
+    material, extra = survey.material, {}
+    if survey.kind == "control":                             # у опроса перед контрольной в material лежит образец
+        lessons = [s for s in past_lessons(school_class) if s.title in topics]
+        material = next((s.material for s in lessons if s.material), "")
+        bad = failed_ids(school_class)
+        extra = dict(like_sample=bool(survey.material or survey.image), sample=survey.material,
+                     failed=[t.text for t in failed_first(school_class, lessons) if t.id in bad],
+                     only_sample=topics == [SAMPLE_TITLE])
+    call = AiCall(teacher_id=teacher.id)
+    db.add(call)
+    db.commit()                                              # записываем сразу: два запроса подряд не обойдут лимит
     try:
-        found = ai.generate(school_class.subject, school_class.name, topics, need, survey.material, image,
-                            like_sample=survey.title == SAMPLE_TITLE, avoid=avoid)
+        found = ai.generate(school_class.subject, school_class.name, topics, need, material, image, avoid=avoid, **extra)
     except ai.AiError as error:
+        db.delete(call)                                      # ИИ не ответил: запрос из лимита не списываем
+        db.commit()
         return str(error)
     for item in found:
         survey.links.append(SurveyTask(task=Task(class_id=school_class.id, **item), taken=taken))
@@ -60,12 +70,42 @@ def stations_need(teacher):
     return [(teacher.per_level, level, "seat") for level in (1, 2, 3)] + [(2, 1, "paper"), (2, 2, "paper"), (1, 3, "paper"), (1, 2, "group")]
 
 
+def control_need():
+    """Перед контрольной на одно нажатие: по заданию каждого уровня с места и одно для доски."""
+    return [(1, 1, "seat"), (1, 2, "seat"), (1, 3, "seat"), (1, 2, "board")]
+
+
 def need_for(survey, teacher):
+    if survey.kind == "control":
+        return control_need()
     return stations_need(teacher) if survey.kind == "stations" else usual_need(teacher)
 
 
+def past_lessons(school_class):
+    """Проведённые уроки класса: опросы по уроку и «Ротация станций» из архива, новые первыми."""
+    lessons = [s for s in school_class.surveys if s.kind != "control" and s.status == "archive"]
+    return sorted(lessons, key=lambda s: (s.date, s.id), reverse=True)
+
+
+def failed_ids(school_class):
+    """Задания, на которые последний ответ хоть одного ученика был неверным."""
+    last = {}
+    for survey in school_class.surveys:
+        for a in survey.answers:
+            if a.task_id:
+                last[(a.task_id, a.student_id)] = a.mark
+    return {task for (task, _), mark in last.items() if mark != "ok"}
+
+
+def failed_first(school_class, lessons):
+    """Задания с этих уроков для опроса: сначала те, на которых класс ошибался. Задания станций на бумаге не берём."""
+    tasks = list({t.id: t for s in lessons for t in s.tasks if t.place in ("seat", "board")}.values())
+    bad = failed_ids(school_class)
+    return sorted(tasks, key=lambda t: t.id not in bad)
+
+
 def steps_of(survey):
-    """Уроки, по которым собираем опрос перед контрольной."""
+    """Разделы опроса перед контрольной: уроки или один раздел для образца."""
     return (survey.state or {}).get("steps", [])
 
 
@@ -84,7 +124,7 @@ def tasks_url(survey, step=0, error=""):
 
 @router.get("/classes/{class_id}/prepare/{kind}")
 def prepare_page(request: Request, kind: str, school_class=Depends(own_class), teacher=Depends(current_teacher), db=Depends(get_db)):
-    if kind not in ("lesson", "stations", "sample"):
+    if kind not in ("lesson", "stations"):
         raise HTTPException(404)
     return page(request, "prepare.html", c=school_class, kind=kind, left=ai_left(db, teacher))
 
@@ -92,14 +132,12 @@ def prepare_page(request: Request, kind: str, school_class=Depends(own_class), t
 @router.post("/classes/{class_id}/prepare/{kind}")
 def prepare(request: Request, kind: str, title: str = Form(""), upload: UploadFile | None = File(None),
             school_class=Depends(own_class), teacher=Depends(current_teacher), db=Depends(get_db)):
-    if kind not in ("lesson", "stations", "sample"):
+    if kind not in ("lesson", "stations"):
         raise HTTPException(404)
-    title = SAMPLE_TITLE if kind == "sample" else title.strip()
-    has_file = upload is not None and bool(upload.filename)
-    if not title or (kind == "sample" and not has_file):
-        return page(request, "prepare.html", c=school_class, kind=kind, title=title,
-                    error="Приложите образец контрольной." if kind == "sample" else "Напишите тему урока.")
-    survey = Survey(class_id=school_class.id, kind="control" if kind == "sample" else kind, title=title)
+    title = title.strip()
+    if not title:
+        return page(request, "prepare.html", c=school_class, kind=kind, title=title, error="Напишите тему урока.")
+    survey = Survey(class_id=school_class.id, kind=kind, title=title)
     db.add(survey)
     db.flush()
     try:
@@ -115,33 +153,33 @@ def prepare(request: Request, kind: str, title: str = Form(""), upload: UploadFi
 # ---------- опрос перед контрольной ----------
 
 @router.get("/classes/{class_id}/control")
-def control_page(request: Request, school_class=Depends(own_class)):
-    return page(request, "control.html", c=school_class)
+def control_page(request: Request, error: str = "", school_class=Depends(own_class)):
+    """Один экран: какие уроки повторяем и образец контрольной. Галочки стоят на уроках, которые класс усвоил хуже."""
+    from .reports import to_repeat
+    from .survey import class_history
+    lessons = list({s.title: s for s in reversed(past_lessons(school_class))}.values())[::-1]   # один урок - одна строка
+    weak = {title for title, _ in to_repeat(class_history(school_class))}
+    return page(request, "control.html", c=school_class, lessons=lessons, weak=weak, error=error)
 
 
-@router.get("/classes/{class_id}/control/lessons")
-def control_lessons_page(request: Request, error: str = "", school_class=Depends(own_class)):
-    lessons = [s for s in school_class.surveys if s.kind != "control" and s.status == "archive"]
-    return page(request, "control_lessons.html", c=school_class, lessons=lessons[::-1], error=error)
-
-
-@router.post("/classes/{class_id}/control/lessons")
-def control_lessons(lesson: list[str] = Form([]), school_class=Depends(own_class), db=Depends(get_db)):
-    known = {s.title for s in school_class.surveys if s.status == "archive" and s.kind != "control"}
-    steps = [title for title in dict.fromkeys(lesson) if title in known]
-    if not steps:
-        return go(f"/classes/{school_class.id}/control/lessons?error=1")
-    survey = Survey(class_id=school_class.id, kind="control", title=LESSONS_TITLE, state={"steps": steps})
+@router.post("/classes/{class_id}/control")
+def control(lesson: list[str] = Form([]), upload: UploadFile | None = File(None), school_class=Depends(own_class), db=Depends(get_db)):
+    lessons = [s for s in past_lessons(school_class) if s.title in lesson]
+    steps = list(dict.fromkeys(s.title for s in lessons))
+    if not steps and (upload is None or not upload.filename):
+        return go(f"/classes/{school_class.id}/control?error=" + quote("Отметьте урок или приложите образец контрольной."))
+    survey = Survey(class_id=school_class.id, kind="control", title=CONTROL_TITLE, state={"steps": steps or [SAMPLE_TITLE]})
     db.add(survey)
+    db.flush()
+    try:
+        attach_file(survey, upload)
+    except files.FileError as error:
+        db.rollback()
+        return go(f"/classes/{school_class.id}/control?error=" + quote(str(error)))
+    for task in failed_first(school_class, lessons):          # задания, которые уже были на этих уроках
+        survey.links.append(SurveyTask(task=task, taken=False))
     db.commit()
     return go(tasks_url(survey))
-
-
-@router.post("/surveys/{survey_id}/smart")
-def smart(survey=Depends(own_survey), teacher=Depends(current_teacher), db=Depends(get_db)):
-    """«Набрать за меня»: ИИ сразу берёт по три задания к каждому уроку и одно для доски."""
-    error = ask_ai(db, teacher, survey, steps_of(survey), [(1, 1, "seat"), (1, 2, "seat"), (1, 3, "seat"), (1, 2, "board")], taken=True)
-    return go(tasks_url(survey, error=error))
 
 
 # ---------- экран заданий ----------
@@ -150,11 +188,19 @@ def smart(survey=Depends(own_survey), teacher=Depends(current_teacher), db=Depen
 def tasks_page(request: Request, step: int = 0, error: str = "", survey=Depends(own_survey)):
     if survey.status != "draft":
         return go(f"/classes/{survey.class_id}")
-    steps = steps_of(survey)
-    step = max(0, min(step, len(steps) - 1))
-    links = [link for link in survey.links if not steps or link.task.topic == steps[step]]
-    return page(request, "tasks.html", s=survey, c=survey.school_class, links=links, steps=steps, step=step, error=error,
-                topic=steps[step] if steps else survey.title)
+    sections = [(i, topic, [link for link in survey.links if link.task.topic == topic]) for i, topic in enumerate(steps_of(survey))]
+    was = {link.task_id for s in past_lessons(survey.school_class) for link in s.links}     # задания, которые уже были на уроках
+    return page(request, "tasks.html", s=survey, c=survey.school_class, links=survey.links, sections=sections, step=step, error=error,
+                was=was, sample_title=SAMPLE_TITLE)
+
+
+@router.post("/surveys/{survey_id}/ready")
+def ready(survey=Depends(own_survey), db=Depends(get_db)):
+    """«Готово»: опрос сохранён и появляется на экране класса как готовый. До этого он черновик."""
+    if survey.status == "draft" and survey.tasks:
+        survey.remember(saved=True)
+        db.commit()
+    return go(f"/classes/{survey.class_id}" + ("?tab=control" if survey.kind == "control" else ""))
 
 
 @router.post("/surveys/{survey_id}/generate")
@@ -177,10 +223,8 @@ def take_or_drop(action: str, link_id: int, step: int = Form(0), survey=Depends(
 
 @router.post("/surveys/{survey_id}/take-all")
 def take_all(step: int = Form(0), survey=Depends(own_survey), db=Depends(get_db)):
-    steps = steps_of(survey)
     for link in survey.links:
-        if not steps or link.task.topic == steps[min(step, len(steps) - 1)]:
-            link.taken = True
+        link.taken = True
     db.commit()
     return go(tasks_url(survey, step))
 
