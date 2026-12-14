@@ -466,6 +466,15 @@ class Scenario(unittest.TestCase):
         self.assertIn("'Время вышло'", Path("app/static/app.js").read_text(encoding="utf-8"))
         self.assertIn(".time-over .round-no { display:none; }", Path("app/static/style.css").read_text(encoding="utf-8"))
 
+    def test_stations_help_says_what_each_table_does(self):
+        """Первый шаг ротации говорит, что делают за каждым столом, а не пересказывает картинку."""
+        page = self.t.get(f"/classes/{self.t.class_id}/stations/help").text
+        for line in ("«С учителем»: читаете задание всей группе, отвечает один ученик.",
+                     "«Самостоятельно»: ученики решают с листа в тетради.",
+                     "«В группе»: втроём решают одну задачу.",
+                     "Когда круг заканчивается, группы меняются столами. За урок вы опросите весь класс."):
+            self.assertIn(line, page)
+
     def test_class_page_ready_under_own_button(self):
         t = self.t
         t.prepared(title="Опрос про дроби")
