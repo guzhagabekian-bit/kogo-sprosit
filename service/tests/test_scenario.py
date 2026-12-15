@@ -175,6 +175,20 @@ class Scenario(unittest.TestCase):
         self.assertEqual([(a.mark, a.at_board) for a in answers], [("ok", True), ("part", True)])
         self.assertNotEqual(answers[0].task_id, answers[1].task_id)
 
+    def test_card_opens_after_board_answer_without_task(self):
+        """Один ответил неверно, другой у доски без задания получил «нет»: карточка должна открыться, опрос не заперт."""
+        t = self.t
+        number = t.prepared()
+        t.post(f"/surveys/{number}/start")
+        self.answer(number, t.card(number), mark="no")
+        self.answer(number, t.card(number), action="board", task_id=0)     # к доске со «своим заданием» учителя
+        t.post(f"/surveys/{number}/finish")                            # пока у доски кто-то стоит, откроется его экран
+        self.assertIn("/board/", str(t.page.url))
+        t.post(str(t.page.url).split("?")[0], mark="no", action="done")
+        self.assertEqual(in_db(select(Answer).where(Answer.survey_id == number, Answer.at_board))[0].task_id, None)
+        self.assertEqual(t.get(f"/surveys/{number}/card").status_code, 200)
+        self.assertIsNotNone(t.card(number))
+
     def test_own_board_task_and_versions(self):
         t = self.t
         number = t.prepared()
@@ -606,6 +620,15 @@ class Statistics(unittest.TestCase):
         easy = Answer(mark="ok", task=Task(topic="Сложение", text=""))
         history = {1: [got("no"), got("ok")], 2: [got("no"), easy], 3: [got("part")], 4: []}
         self.assertEqual(to_repeat(history), [("Дроби", {"ok": 1, "part": 1, "no": 1})])
+
+    def test_one_trial_answer_does_not_push_real_lessons_out(self):
+        """Пробный опрос с одним ответом не должен вытеснять уроки, где не справились многие."""
+        def got(topic, mark):
+            return Answer(mark=mark, task=Task(topic=topic, text=""))
+        history = {n: [got("Сокращение", "no" if n < 6 else "ok"), got("Сложение", "no" if n < 4 else "ok"),
+                       got("Знаменатель", "part" if n < 3 else "ok")] for n in range(10)}
+        history[0].append(got("Пробный", "no"))
+        self.assertEqual([title for title, _ in to_repeat(history)], ["Сокращение", "Сложение", "Знаменатель"])
 
 
 if __name__ == "__main__":

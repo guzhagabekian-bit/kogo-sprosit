@@ -147,7 +147,7 @@ def card_page(request: Request, task: int = 0, mark: str = "", survey=Depends(ow
     stats["board"] = score([a for a in answers if a.at_board])
     tries = {}                                                # сколько учеников уже не справились с заданием в этом опросе
     for a in survey.answers:
-        if a.mark != "ok":
+        if a.mark != "ok" and a.task_id:                      # ответ у доски на своё задание учителя идёт без задания
             tries[a.task_id] = tries.get(a.task_id, 0) + 1
     data = {                                                  # всё, что нужно файлу card.js
         "tasks": {str(level): [{"id": t.id, "text": t.text, "answer": t.answer} for t in group] for level, group in tasks.items()},
