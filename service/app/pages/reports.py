@@ -22,7 +22,7 @@ def send_file(name, ending, lines):
 
 
 def to_repeat(history):
-    """Что повторить: три урока, с которыми справилось меньше всего учеников.
+    """Что повторить: три урока, с которыми не справилось больше всего учеников.
     Считаем учеников, а не ответы: у каждого смотрим его последний ответ по этому уроку."""
     lessons = {}                                             # урок -> {ученик: последняя отметка}
     for student_id, answers in history.items():
@@ -30,7 +30,8 @@ def to_repeat(history):
             lessons.setdefault(title, {})[student_id] = got[-1].mark
     counts = [(title, {mark: list(last.values()).count(mark) for mark in rules.MARKS}) for title, last in lessons.items()]
     counts = [x for x in counts if x[1]["part"] or x[1]["no"]]        # с чем справились все, повторять не надо
-    return sorted(counts, key=lambda x: x[1]["ok"] / sum(x[1].values()))[:3]
+    # сначала по числу не справившихся, а не по доле: пробный опрос с одним ответом не встаёт первым; при равном числе - по доле
+    return sorted(counts, key=lambda x: (-(x[1]["part"] + x[1]["no"]), x[1]["ok"] / sum(x[1].values())))[:3]
 
 
 def not_solved(answers):
