@@ -153,7 +153,6 @@ def card_page(request: Request, task: int = 0, mark: str = "", survey=Depends(ow
         "tasks": {str(level): [{"id": t.id, "text": t.text, "answer": t.answer} for t in group] for level, group in tasks.items()},
         "level": str(advised or "board"), "mark": mark if mark in rules.MARKS else "",
         "grade": grade_of(survey, student.id), "tries": tries, "maxTries": teacher.max_tries, "student": student.id,
-        "showUrl": f"/surveys/{survey.id}/show",
     }
     return page(request, "card.html", data=data, stats=stats, asked=answers[-1].survey if answers else None, **values)
 
@@ -226,14 +225,6 @@ def pick(student: list[int] = Form([]), survey=Depends(own_survey), db=Depends(g
     survey.remember(queue=chosen + [s for s in get_queue(survey) if s not in chosen])
     db.commit()
     return go(f"/surveys/{survey.id}/card")
-
-
-@router.post("/surveys/{survey_id}/show")
-def show(student: int = Form(0), task: int = Form(0), survey=Depends(own_survey), db=Depends(get_db)):
-    """Карточка сообщает, что сейчас показать на экране для класса."""
-    survey.remember(screen={"student": student, "task": task})
-    db.commit()
-    return {"ok": True}
 
 
 # ---------- у доски ----------

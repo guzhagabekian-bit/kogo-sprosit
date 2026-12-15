@@ -1,13 +1,12 @@
-"""Урок «Ротация станций»: инструкция, группы, круги и экран для класса."""
+"""Урок «Ротация станций»: инструкция, группы и круги."""
 from datetime import datetime
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from sqlalchemy import select
 
 from .. import rules
 from ..common import current_teacher, go, own_class, own_survey, page
-from ..db import Student, Survey, Task, get_db
+from ..db import get_db
 from .survey import as_pairs, class_history, finish, queue_for, seat_tasks
 
 router = APIRouter()
@@ -160,29 +159,3 @@ def change_round(action: str, survey=Depends(own_survey), db=Depends(get_db)):
         answer = finish(survey) if survey.state["round"] >= rules.ROUNDS else go(f"/surveys/{survey.id}/round")
     db.commit()
     return answer
-
-
-@router.get("/screen/{token}")
-def screen_page(request: Request, token: str, db=Depends(get_db)):
-    """Экран для класса. Вход не нужен: его открывают по личной ссылке. Уровней, ответов и отметок здесь нет."""
-    survey = db.scalar(select(Survey).where(Survey.token == token))
-    if survey is None:
-        raise HTTPException(404)
-    state = survey.state or {}
-    values = {"s": survey, "going": survey.status == "going"}
-    if values["going"] and survey.kind == "stations":
-        students = {s.id: s for s in survey.school_class.students}
-        left = seconds_left(survey) if state.get("started") else None
-        values["columns"] = [(name, rules.group_at(i, state["round"]) + 1,
-                              [students[x] for x in state["groups"][rules.group_at(i, state["round"])] if x in students])
-                             for i, name in enumerate(rules.STATIONS)]
-        values.update(round=state["round"], seconds=left, total=state["minutes"] * 60,
-                      paper=[t for t in survey.tasks if t.place == "paper"], group=[t for t in survey.tasks if t.place == "group"])
-    elif values["going"]:
-        shown = state.get("screen", {})
-        student, task = db.get(Student, shown.get("student", 0)), db.get(Task, shown.get("task", 0))
-        if student and student.class_id == survey.class_id:
-            values["student"] = student
-        if task and task.class_id == survey.class_id:
-            values["task"] = task
-    return page(request, "screen.html", **values)

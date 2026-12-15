@@ -71,7 +71,7 @@ class Survey(Base):
     date: Mapped[dt.date | None] = mapped_column(default=None)
     material: Mapped[str] = mapped_column(Text, default="")  # текст из файла учителя
     image: Mapped[str] = mapped_column(default="")           # имя файла с фото
-    token: Mapped[str] = mapped_column(default=lambda: secrets.token_urlsafe(16))   # ссылка на экран для класса
+    token: Mapped[str] = mapped_column(default=lambda: secrets.token_urlsafe(16))   # случайное имя для файла с фото страницы
     state: Mapped[dict] = mapped_column(JSON, default=dict)  # очередь учеников, группы, номер круга
     school_class: Mapped[SchoolClass] = relationship(back_populates="surveys")
     links: Mapped[list["SurveyTask"]] = relationship(order_by="SurveyTask.id", cascade="all, delete-orphan")

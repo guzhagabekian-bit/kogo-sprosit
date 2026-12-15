@@ -33,6 +33,5 @@
 </form>
 </div>
 <div class="pair under"><button id="next" class="btn plain">Другой ученик</button><a class="btn plain" href="/surveys/{{ s.id }}/pick">Выбрать самому</a></div>
-{% if s.kind != 'stations' %}<p class="center"><a class="quiet" href="/screen/{{ s.token }}" target="_blank">Экран для класса</a></p>{% endif %}
 {% endblock %}
 {% block script %}<script id="data" type="application/json">{{ data|tojson }}</script><script src="/static/card.js?v={{ VERSION }}"></script>{% endblock %}

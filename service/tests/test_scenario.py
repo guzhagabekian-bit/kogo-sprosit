@@ -311,16 +311,19 @@ class Scenario(unittest.TestCase):
         self.assertIn("/summary", str(t.page.url))
         self.assertEqual(len(asked), 3)
 
-    def test_class_screen_hides_secrets(self):
+    def test_no_class_screen_anywhere(self):
+        """Экрана для класса больше нет: ни ссылки под карточкой, ни страницы, ни запроса при каждой карточке."""
         t = self.t
-        number = t.prepared(kind="stations")
-        t.post(f"/surveys/{number}/stations/start")
-        t.post(f"/surveys/{number}/round/start")
+        number = t.prepared()
+        t.post(f"/surveys/{number}/start")
+        card = t.get(f"/surveys/{number}/card").text
+        self.assertNotIn("Экран для класса", card)
+        self.assertNotIn("/screen/", card)
+        self.assertNotIn("showUrl", card)
         survey = in_db(select(Survey).where(Survey.id == number))[0]
-        page = TestClient(app).get(f"/screen/{survey.token}").text     # без входа
-        self.assertIn("Самостоятельно", page)
-        for secret in ("ответ", "сложный", "Верно"):
-            self.assertNotIn(secret, page)
+        self.assertEqual(TestClient(app).get(f"/screen/{survey.token}").status_code, 404)
+        self.assertEqual(t.post(f"/surveys/{number}/show", student=1, task=1).status_code, 404)
+        self.assertNotIn("fetch(", Path("app/static/card.js").read_text(encoding="utf-8"))
 
     def test_strangers_see_nothing(self):
         number = self.t.prepared()

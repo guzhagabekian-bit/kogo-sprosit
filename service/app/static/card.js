@@ -28,16 +28,10 @@ function draw() {
   card.elements.task_id.value = task ? task.id : 0;
 }
 
-// Что показать на экране для класса
-function show() {
-  const task = current();
-  fetch(data.showUrl, { method: 'POST', body: new URLSearchParams({ student: data.student, task: task ? task.id : 0 }) });
-}
-
-document.querySelectorAll('[data-level]').forEach(b => b.onclick = () => { level = b.dataset.level; draw(); show(); });
+document.querySelectorAll('[data-level]').forEach(b => b.onclick = () => { level = b.dataset.level; draw(); });
 function otherTask() {
   place[level] = (place[level] + 1) % Math.max(1, (data.tasks[level] || []).length);
-  draw(); show();
+  draw();
 }
 $('other').onclick = otherTask;
 card.addEventListener('marked', draw);
@@ -127,4 +121,3 @@ card.addEventListener('pointercancel', drop);
 choose(card, 'grade', data.grade);
 choose(card, 'mark', data.mark);
 draw();
-show();
