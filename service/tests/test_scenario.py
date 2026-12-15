@@ -195,6 +195,14 @@ class Scenario(unittest.TestCase):
         self.assertIn("if (form.dataset.sent) return event.preventDefault();", script)
         self.assertIn("if (!form.dataset.wait) setTimeout(() => delete form.dataset.sent, 6000);", script)
 
+    def test_phone_keeps_styles_and_scripts(self):
+        """Стили и скрипты с номером версии в адресе телефон хранит у себя. Методичку без номера версии - нет."""
+        page = self.t.get("/classes").text
+        for address in re.findall(r'"(/static/[^"]+\?v=\d+)"', page):
+            self.assertIn("immutable", self.t.get(address).headers["cache-control"])
+        self.assertIn("/static/style.css?v=", page)
+        self.assertNotIn("cache-control", self.t.get("/static/metodichka.html").headers)
+
     def test_own_board_task_and_versions(self):
         t = self.t
         number = t.prepared()
