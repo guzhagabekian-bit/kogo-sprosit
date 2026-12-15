@@ -203,6 +203,13 @@ class Scenario(unittest.TestCase):
         self.assertIn("/static/style.css?v=", page)
         self.assertNotIn("cache-control", self.t.get("/static/metodichka.html").headers)
 
+    def test_database_writes_through_journal(self):
+        """База пишет через журнал: кнопка не ждёт, пока диск хостинга подтвердит каждую запись."""
+        with engine.connect() as db:
+            self.assertEqual(db.exec_driver_sql("PRAGMA journal_mode").scalar(), "wal")
+            self.assertEqual(db.exec_driver_sql("PRAGMA synchronous").scalar(), 1)
+            self.assertEqual(db.exec_driver_sql("PRAGMA foreign_keys").scalar(), 1)
+
     def test_own_board_task_and_versions(self):
         t = self.t
         number = t.prepared()

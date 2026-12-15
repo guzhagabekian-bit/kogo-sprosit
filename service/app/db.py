@@ -12,9 +12,12 @@ engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False} i
 
 @event.listens_for(engine, "connect")
 def _check_links(connection, _):
-    """SQLite по умолчанию не проверяет связи между таблицами. Включаем проверку."""
+    """SQLite по умолчанию не проверяет связи между таблицами. Включаем проверку.
+    И пишем через журнал (WAL): иначе на диске хостинга каждая кнопка ждёт запись от 0,1 до 19 секунд."""
     if DATABASE_URL.startswith("sqlite"):
         connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("PRAGMA synchronous=NORMAL")
 
 
 class Base(DeclarativeBase):
