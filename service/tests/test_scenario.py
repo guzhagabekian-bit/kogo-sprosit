@@ -189,6 +189,12 @@ class Scenario(unittest.TestCase):
         self.assertEqual(t.get(f"/surveys/{number}/card").status_code, 200)
         self.assertIsNotNone(t.card(number))
 
+    def test_button_works_again_if_network_hangs(self):
+        """Второе нажатие не отправляется, но если ответа нет 6 секунд, кнопка снова работает. Запрос к ИИ не повторяется."""
+        script = Path("app/static/app.js").read_text(encoding="utf-8")
+        self.assertIn("if (form.dataset.sent) return event.preventDefault();", script)
+        self.assertIn("if (!form.dataset.wait) setTimeout(() => delete form.dataset.sent, 6000);", script)
+
     def test_own_board_task_and_versions(self):
         t = self.t
         number = t.prepared()

@@ -6,6 +6,7 @@ document.addEventListener('submit', event => {
   if (form.dataset.sent) return event.preventDefault();       // второе нажатие, пока первое ещё уходит на сервер
   if (form.dataset.confirm && !confirm(form.dataset.confirm)) return event.preventDefault();
   form.dataset.sent = 1;
+  if (!form.dataset.wait) setTimeout(() => delete form.dataset.sent, 6000);   // ответа нет 6 секунд (сеть зависла): кнопку можно нажать ещё раз. Запрос к ИИ не повторяем
   if (form.dataset.wait) {
     const cover = document.createElement('div');
     cover.className = 'cover';
